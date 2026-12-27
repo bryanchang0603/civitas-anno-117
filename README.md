@@ -6,6 +6,8 @@
 
 Civitas is a community layout planner for *Anno 117: Pax Romana*. Draw roads, place residences and check which production buildings and services reach each home in Latium, Albion or Aegyptus. The planner includes 352 building records, 14 residence classes, 26 research entries and a 12-language interface. **This is an AI-assisted project.** OpenAI Codex helped develop the planner, its tests, translations, documentation and MCP integration.
 
+**District totals.** The bar above the map updates as you edit. Select any figure to see population, workforce, jobs and attributes by residence class. Each class supplies its own workers. Its balance deducts the staffing requirements of all placed buildings, including sites still awaiting roads or drainage. Population and attributes follow the selected coverage mode, research and city level, assuming regular goods are supplied. Income is before upkeep.
+
 **Run locally.** Install Node.js 22.14 or later. Run these commands and open [the local planner](http://127.0.0.1:4173). The browser keeps one active layout. Export JSON before replacing it to preserve an editable copy.
 
 ```sh
@@ -48,6 +50,8 @@ npm start
 ## 简体中文
 
 Civitas 是一款面向《纪元 117：罗马和平》的社区城市布局规划器。你可以在拉丁姆、阿尔比恩和埃古普托斯铺设道路、放置住所，并逐户查看生产建筑和公共服务的覆盖情况。当前版本收录了 352 条建筑记录、14 个居民阶层和 26 项研究，界面支持 12 种语言。**本项目由人工智能辅助开发。** OpenAI Codex 参与了规划器、测试、翻译、文档及 MCP 接口的开发。
+
+**地块合计。** 编辑布局时，地图上方的状态栏会自动更新。点击任一数值，可按居民阶层查看人口、劳动力、用工需求和各项属性。各阶层的劳动力不能互相替代，结余会扣除所有已放置建筑的用工需求，包括尚未通路或排水的建筑。人口和属性按当前覆盖模式、研究和城市等级计算，假设日常物资供应充足。收入未扣除维护费。
 
 **本地运行。** 安装 Node.js 22.14 或更高版本，执行以下命令，然后打开[本地规划器](http://127.0.0.1:4173)。浏览器会保留一份当前布局。如果希望保留多个可编辑版本，请在替换布局前导出 JSON 文件。
 

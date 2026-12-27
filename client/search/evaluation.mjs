@@ -8,19 +8,26 @@ import {activeGuards,householdChecks,withinTolerance,lotChecks,retain} from './c
 
 import {empty,add,gain} from './effects.mjs'
 
-export function household(home,analysis,q,base){
- const attrs=add(empty(),base)
- const seen=new Set(),ids=new Set(),boosts=new Set()
+// The live editor and optimizer use the same effect identity and reach rules.
+// A preview can include inactive sources, but validation always skips them.
+export function applyHomeEffects(home,analysis,attrs,coverage,includeBlocked=false){
+ const seen=new Set()
  for(const {s,applied} of analysis.incoming.get(home)){
-  if(analysis.state.blocked.has(s.o))continue
-  ids.add(s.d.id)
+  if(!includeBlocked&&analysis.state.blocked.has(s.o))continue
+  coverage?.ids.add(s.d.id)
   for(const f of applied){
    if(seen.has(f.id))continue
    seen.add(f.id)
    add(attrs,f.attrs)
-   for(const k of q.priorities)if(gain(f.attrs,k)>0)boosts.add(k)
+   if(coverage)for(const k of coverage.priorities)if(gain(f.attrs,k)>0)coverage.boosts.add(k)
   }
  }
+ return attrs
+}
+
+export function household(home,analysis,q,base){
+ const ids=new Set(),boosts=new Set()
+ const attrs=applyHomeEffects(home,analysis,add(empty(),base),{ids,boosts,priorities:q.priorities})
  if(q.cityLevel)roundCity(attrs)
  return {home,attrs,people:Math.max(0,attrs.Population),
   ...householdChecks(q,attrs,ids,boosts,analysis.state.blocked.has(home))}

@@ -223,3 +223,103 @@ details.needGroup{margin:0 0 5px}
 }
 #compactCurrent{padding:6px 0;color:var(--green);font-size:13px}
 .roadReport{margin-bottom:10px;padding:8px 12px;background:#edf4eb;color:#214e3e;border-radius:7px}
+
+/* Live district ledger */
+#districtBar,.districtReport{font-variant-numeric:tabular-nums;--gain:#196749;--loss:#ad382b;--zero:#935d10}
+#districtBar{
+ display:grid;grid-template-columns:clamp(112px,9vw,166px) minmax(0,42fr) minmax(0,48fr) 36px;
+ align-items:center;gap:8px;padding:7px 14px;flex:none;background:#fafaf3;
+ border-bottom:1px solid #c9d2c4;box-shadow:0 2px 6px #172d2109;position:relative;z-index:2
+}
+#districtBar button{padding:2px 4px;gap:2px;line-height:1.2;white-space:nowrap}
+#districtBar button:hover{background:#e9efe4}
+#districtBar button:focus-visible{outline-offset:-2px}
+#districtBar :is(.peopleTotal,.summaryStat){flex-direction:column}
+#districtBar .peopleTotal{align-items:flex-start;padding-left:6px;color:var(--green);min-height:68px}
+.peopleTotal>span,.laborClass>span,.districtReport th>div{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:650}
+.peopleTotal svg{width:16px;height:16px}
+.peopleTotal strong{font-size:24px;line-height:1.1;letter-spacing:-.5px}
+.peopleTotal small,.summaryStat>span,.laborLegend{font-size:12px;color:#536458;font-weight:500}
+.peopleTotal small,.summaryStat>span,.laborClass>span>span:last-child{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.laborSummary,.districtStats{display:flex;min-width:0;overflow-x:auto;scrollbar-width:thin;align-items:stretch}
+.laborSummary{border-inline:1px solid #d6dbcf;padding:0 8px}
+.laborLegend{display:flex;flex-direction:column;justify-content:flex-end;padding:0 8px 2px 2px;line-height:20px}
+#districtBar .laborClass{display:grid;grid-template-rows:24px 20px 20px;gap:0;place-items:center;grid-template-columns:minmax(0,1fr);flex:1;min-width:max-content}
+.laborClass>span{max-width:100%;width:100%;min-width:0;justify-content:center;contain:inline-size}
+.laborClass>span>span:last-child{min-width:0}
+.classMark{display:inline-grid;place-items:center;width:22px;height:22px;flex-shrink:0;border-radius:50%;background:#295c4e}
+.classMark img{width:82%;height:82%;object-fit:contain;filter:brightness(0) invert(1)}
+@media(min-width:1121px) and (max-width:1520px){
+ #districtBar:has(.laborClass:nth-of-type(5)){grid-template-columns:clamp(112px,9vw,166px) minmax(0,46fr) minmax(0,44fr) 36px}
+ .laborClass>span{font-size:11px;gap:3px}
+}
+.laborClass strong{font-size:15px}
+.laborClass b{font-size:13px;font-weight:650}
+:is(#districtBar,.districtReport) .gain{color:var(--gain)}
+:is(#districtBar,.districtReport) .loss{color:var(--loss)}
+:is(#districtBar,.districtReport) .zero{color:var(--zero)}
+#districtBar .summaryStat{flex:1;min-width:0;gap:3px}
+.summaryStat svg{color:#386858}
+.summaryStat.loss svg,.summaryStat.zero svg{color:inherit}
+.summaryStat[data-summary=Money] svg,.summaryStat[data-summary=Prestige] svg{color:#996614}
+.summaryStat strong{font-size:clamp(14px,1.25vw,19px);line-height:21px}
+#districtBar .reportButton{width:34px;height:34px;border:1px solid #cbd8c9;color:var(--green)}
+#modal:has(.districtReport){width:min(900px,96vw)}
+.districtReport .reportBasis{font-size:14px;color:var(--green);margin-bottom:12px;font-weight:650}
+.reportScroll{overflow:auto;border:1px solid var(--line);border-radius:8px}
+.districtReport table{width:100%;font-size:14px;border-spacing:0;text-align:right;white-space:nowrap}
+.districtReport th,.districtReport td{padding:6px 10px;border-bottom:1px solid #e6e8df}
+.districtReport tbody tr:last-child>*{border-bottom:0}
+.districtReport th:first-child{text-align:left;position:sticky;left:0;background:var(--paper)}
+.districtReport th>div{justify-content:flex-end;font-size:13px}
+.districtReport thead th,.districtReport thead th:first-child,.districtReport td:first-of-type{background:#f0f3ec;color:#254c3c;font-weight:650}
+.districtReport thead th{padding-block:10px}
+.districtReport tbody th{font-weight:500}
+.districtReport :is(th,td).highlight,.districtReport tr.highlight>*{background:#f8efd9}
+.districtReport p{color:#526357;font-size:13px;margin:12px 0 0}
+@media(max-width:1280px){
+ #districtBar{padding-inline:8px;gap:4px}
+ .laborSummary{padding-inline:5px}
+ .laborLegend{padding-right:3px}
+ .laborClass>span{font-size:11px;gap:3px}
+ #districtBar .laborClass{min-width:58px}
+}
+@media(max-width:1120px){
+ .laborClass>span>span:last-child{display:none}
+ .summaryStat>span,.laborLegend{font-size:11px}
+ #districtBar .summaryStat{padding-inline:1px}
+}
+@media(max-width:940px){
+ #districtBar{grid-template-columns:112px minmax(0,1fr) 36px;padding:4px 8px;row-gap:3px}
+ .districtStats{grid-row:2;grid-column:1/-1;border-top:1px solid #d6dbcf;padding-top:3px}
+ #districtBar .summaryStat{display:grid;grid-template-columns:auto minmax(0,max-content);justify-content:center;column-gap:5px;row-gap:2px}
+ .summaryStat svg{width:16px;height:16px}
+ .summaryStat>span{grid-column:1/-1}
+ .laborClass>span>span:last-child{display:block}
+}
+@media(max-width:700px){
+ .laborClass>span>span:last-child{display:none}
+ #districtBar{grid-template-columns:94px minmax(0,1fr) 30px;padding-inline:4px}
+ #districtBar .peopleTotal{padding-left:2px}
+ .peopleTotal strong{font-size:20px}
+ #districtBar .reportButton{width:29px}
+ .laborSummary{padding-inline:1px}
+ #districtBar .laborClass{min-width:44px;padding-inline:2px}
+ #modal:has(.districtReport) .inside{padding:12px}
+}
+@media(max-width:540px){
+ #districtBar{grid-template-columns:80px minmax(0,1fr) 28px;gap:3px}
+ #districtBar .peopleTotal{min-height:60px}
+ .peopleTotal>span,.peopleTotal small,.laborLegend{font-size:10px}
+ .peopleTotal>span{gap:2px}
+ .laborLegend{max-width:68px;line-height:18px;padding-right:1px}
+ .laborLegend>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #districtBar .laborClass{grid-template-rows:21px 18px 18px;min-width:max-content;padding-inline:3px}
+ .laborClass strong,.laborClass b{font-size:12px}
+ .laborClass .classMark{width:19px;height:19px}
+ #districtBar .summaryStat{display:flex;gap:1px;min-width:max-content;padding-inline:2px}
+ .summaryStat>span{display:none}
+ .summaryStat strong{font-size:12px;line-height:16px}
+ .districtReport table{font-size:13px}
+ .districtReport th,.districtReport td{padding:6px}
+}

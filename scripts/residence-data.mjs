@@ -11,7 +11,7 @@ for(const home of data.residenceBuildings){
   const need=needs.get(row.need)
   if(need.isBuilding||row.requiresItem)continue
   for(const [key,n] of Object.entries(need.needAttributes)){
-   if(n&&key!=='Prestige')goods[key]=(goods[key]||0)+n
+   if(n)goods[key]=(goods[key]||0)+n
   }
  }
  profiles[home.guid]={labor:levels.get(home.populationLevel),goods}

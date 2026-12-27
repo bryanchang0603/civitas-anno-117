@@ -1,3 +1,4 @@
+import {statusBar} from './status-bar.mjs'
 import {openObjectives,objectiveCard} from './objectives.mjs'
 import {objective} from './optimizer.mjs'
 import {iconURL,peopleRecords,badge} from './residents.mjs'
@@ -32,6 +33,7 @@ function img(d){
  return '<span class="homeArt">'+image+'<span class="medal" title="'+esc(level(d))+'"><img draggable="false" alt="'+esc(level(d))+'" src="'+src+'"></span></span>'
 }
 const label=d=>locale==='en'?display(d).replace(' Residence',''):display(d),fmt=x=>Number(x.toFixed(2)),pct=(n,total)=>total?Math.round(100*n/total):0
+const updateBar=statusBar($('#districtBar'),{B,custom,esc,icon,popup})
 const board=$('#board'),ctx=board.getContext('2d'),modal=$('#modal'),key='civitas.layout.v1'
 let compare=[];let p={...sample(B),sampleTitle:'Aventine District'},a,selected=null,mode='select',build=null,rotation=false,view=3174,overlay=true,grid=true,undo=[],redo=[],ghost=null,drag=null,space=false,w,h,z,cx=0,cy=0,timer,road='Paved Road',ready=false
 try{let v=JSON.parse(localStorage.getItem(key));if(v?.region){
@@ -87,7 +89,7 @@ function refresh(catalog=false){
  if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);p.operational=p.operational!==false;p.roadCost=p.roadCost==='uniform'?'uniform':'weighted'
  a=district(p,B);water=a.state.water;streetMap=a.state.roads;compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
  $('#project').innerHTML='<span>'+esc(p.sampleTitle?tr(p.sampleTitle):p.name)+'</span>'+icon('chevron-down');$('#region').innerHTML=regions[p.region]+icon('chevron-down');$('#techN').textContent=p.tech.length
- if(catalog)library();tools();inspect();paint();save()
+ if(catalog)library();updateBar(p,a);tools();inspect();paint();save()
 }
 let water=null,streetMap={},cursorTile=null
 const drainageLabels={marsh:'Mark marsh',solid:'Solid land',gate:'Sluice gate',channel:'Channel',removeDrain:'Remove drainage'}
@@ -718,7 +720,7 @@ board.onpointerup=board.onpointercancel=e=>{
 }
 board.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...point(e))};board.onauxclick=e=>e.preventDefault()
 window.onkeydown=e=>{
- if(modal.open||$('#optimizer').open||e.target.matches('input:not([type=checkbox]),select'))return
+ if(modal.open||$('#optimizer').open||e.target.closest?.('#districtBar')&&[' ','Enter'].includes(e.key)||e.target.matches?.('input:not([type=checkbox]),select'))return
  if(e.key===' '){space=true;e.preventDefault();return}
  if(e.ctrlKey||e.metaKey){if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();action(e.shiftKey||e.key==='y'?'redo':'undo')}return}
  if(mode==='picked'&&['Delete','Backspace','m','M'].includes(e.key)){e.preventDefault();groupEdit(e.key.toLowerCase()==='m'?'moveGroup':'deleteGroup');return}
@@ -856,7 +858,7 @@ async function showArt(files){
  }
  filesHere=new Map([...files].filter(([id])=>next.has(id)))
  brand.innerHTML=custom.has('logo')?'<img src="'+custom.get('logo').src+'" alt="Imported logo"><strong>Civitas</strong>':baseBrand
- library();tools();inspect();paint()
+ library();updateBar(p,a);tools();inspect();paint()
 }
 let busy=false
 let lastRead=''

@@ -29,7 +29,8 @@ export const profiles={
       "Knowledge": 5,
       "Health": 5,
       "FireSafety": 0,
-      "Belief": 8
+      "Belief": 8,
+      "Prestige": 14
     }
   },
   "3145": {
@@ -41,7 +42,8 @@ export const profiles={
       "Knowledge": 12,
       "Health": 12,
       "FireSafety": -1,
-      "Belief": 13
+      "Belief": 13,
+      "Prestige": 38
     }
   },
   "6414": {
@@ -61,6 +63,7 @@ export const profiles={
       "Money": 16,
       "Health": 2,
       "Knowledge": -1,
+      "Prestige": 3,
       "Belief": 6
     }
   },
@@ -72,6 +75,7 @@ export const profiles={
       "Money": 41,
       "Health": 5,
       "Knowledge": 1,
+      "Prestige": 8,
       "Belief": 10
     }
   },
@@ -83,6 +87,7 @@ export const profiles={
       "Money": 17,
       "Health": 4,
       "Belief": 3,
+      "Prestige": 2,
       "FireSafety": 0,
       "Knowledge": 4
     }
@@ -95,6 +100,7 @@ export const profiles={
       "Money": 39,
       "Health": 8,
       "Belief": 5,
+      "Prestige": 21,
       "FireSafety": -1,
       "Knowledge": 5
     }
@@ -116,6 +122,7 @@ export const profiles={
       "Happiness": 5,
       "Money": 14,
       "Knowledge": 1,
+      "Prestige": 3,
       "Belief": 5,
       "FireSafety": -2
     }
@@ -128,6 +135,7 @@ export const profiles={
       "Happiness": 9,
       "Money": 37,
       "Knowledge": 3,
+      "Prestige": 9,
       "Belief": 9,
       "FireSafety": -2
     }
@@ -153,7 +161,8 @@ export const profiles={
       "Money": 43,
       "Belief": 3,
       "FireSafety": -4,
-      "Knowledge": 6
+      "Knowledge": 6,
+      "Prestige": 16
     }
   }
 }
