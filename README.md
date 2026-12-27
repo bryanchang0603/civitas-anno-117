@@ -19,13 +19,17 @@ npm start
 
 **Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. The coverage inspector lists individual effects. The optimizer also estimates totals under the assumptions below. Verify patch-specific behavior in game.
 
-**Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–128 tiles per side. Select required building types or leave the list empty for automatic selection. The default allows 10% of residents to miss one or more requirements. Health, fire safety and happiness must each exceed zero at every home unless you allow a specific exception. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+**Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–138 tiles per side. Select required building types or leave the list empty for automatic selection. The default allows 10% of residents to miss one or more requirements. Health, fire safety and happiness must each exceed zero at every home unless you allow a specific exception. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
 
 **Choose an optimizer.** In Optimize, **Original · Independent** is the default. **Research · Flexible roads** places buildings before deriving a connected road network from the empty tiles. It uses simulated annealing, then removes roads while preserving access and effect distances. Its preview compares road tiles before and after pruning the same layout. The two searches never exchange layouts, random state or best scores. Read the [method and limitations](docs/RESEARCH.md) and [paired results](benchmarks/README.md#independent-solvers).
 
-**Choose a search budget.** A quick run tries 18–64 templates in Original or 64 proposals in Research. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. Both methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
+**Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits.
 
-**Interpret the estimate.** The search builds a new solid-land district, with roads and automatic support buildings. It assumes regular goods are supplied, reuses active technology in the same province and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
+**Set island conditions.** City level defaults to 0 and stays fixed as the district changes. Choose your island’s status and difficulty, then select Romanisation in Albion or Egypt. The preview shows the change per home. In Albion the Pareto search offers dry land, reclaimed marsh, or both sides of a marsh boundary. Selecting a wet preset enables Marsh Drainage for the proposed plan and reserves land for sluices and channels.
+
+**Choose a search budget.** A quick run tries 18–64 templates in Original or up to 64 proposals in Research or Pareto. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. Both methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
+
+**Interpret the estimate.** The search builds a new district on solid land by default, with roads and automatic support buildings. It assumes regular goods are supplied, reuses active technology in the same province and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
 
 **Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
 
@@ -52,13 +56,17 @@ npm start
 
 **理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
 
-**优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 128 格的矩形地块。可指定必选建筑，留空时自动筛选。默认允许最多 10% 的人口缺少一项或多项覆盖。每座住所的健康度、消防安全和幸福度均须大于零，可单独允许某项为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+**优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 138 格的矩形地块。可指定必选建筑，留空时自动筛选。默认允许最多 10% 的人口缺少一项或多项覆盖。每座住所的健康度、消防安全和幸福度均须大于零，可单独允许某项为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
 
 **选择优化算法。** 打开“优化”，默认使用“原版 · 独立运行”。“研究版 · 自由路网”先放置建筑，再从空地中找出连通的候选路网。模拟退火搜索结束后，系统在保留建筑通路和效果传播距离的前提下精简道路。预览中的两项道路格数表示同一方案精简前后的变化。两种算法不会互相调用，也不会共享候选布局、随机数状态或最优结果。详见[算法与限制](docs/RESEARCH.md)及[对照测试](benchmarks/README.md#independent-solvers)。
 
-**设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
+**比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)。
 
-**估算假设。** 搜索在新建的实地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，沿用同一行省的已选研究，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
+**设置岛屿条件。** 城市等级默认为 0，表示不计城市等级加成或惩罚。选择等级与难度后，还可以为阿尔比恩和埃古普托斯设置罗马化程度。优化过程中城市等级固定，预览会显示每座住所的属性变化。阿尔比恩的帕累托搜索可选择陆地、沼泽地或陆地与沼泽交界。后两项会在候选布局中启用沼泽排水研究，并为水闸和排水渠预留空间。
+
+**设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版和帕累托前沿最多尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
+
+**估算假设。** 搜索默认在新建的陆地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，沿用同一行省的已选研究，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
 
 **开发优化器。** 完成依赖安装后，在另一个终端执行 `npm run example`。示例会启动本地模型上下文协议（MCP）服务器，使用与网页相同的计算引擎比较三个面包房位置。你可以自行生成候选布局，比较覆盖率、未满足的覆盖目标、道路连接和积水风险。[MCP 接口文档](docs/MCP.md)提供客户端配置、请求格式和规模限制。执行 `npm test` 可运行规划器和协议测试，执行 `npm run build` 可在 `dist/` 生成静态网站。
 

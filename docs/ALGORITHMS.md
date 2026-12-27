@@ -1,5 +1,7 @@
 # How a district optimizer thinks
 
+The independent searches below are still available. The optional [Pareto experiment](FRONTIER.md) now uses adaptive neighborhood repair and a small dynamic program for difficult support rosters. Its [measurements](../benchmarks/FRONTIER.md) distinguish search quality per attempt from performance under a time limit.
+
 Imagine 100 homes with ten people each, a market and a bakery. Each building has two legal positions, west or east, along a fixed road network. A person counts only if their home receives **both** effects. Assume all safety checks pass and all other scores tie. The numbers below are a teaching example, separate from the [measured results](../benchmarks/README.md).
 
 | Covered residents | Bakery west | Bakery east |

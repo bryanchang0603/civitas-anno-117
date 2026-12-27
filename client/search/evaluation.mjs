@@ -1,4 +1,5 @@
 // Shared by the editor, MCP, the baseline search and refinement.
+import {cityStatus,residenceBase,roundCity} from './city.mjs'
 import {profiles} from '../profiles.mjs'
 import {xy} from '../engine.mjs'
 import {district} from '../infrastructure.mjs'
@@ -7,8 +8,8 @@ import {householdChecks,withinTolerance,lotChecks,retain} from './constraints.mj
 
 import {empty,add,gain} from './effects.mjs'
 
-function household(home,analysis,q){
- const base=profiles[q.home],attrs=add(empty(),base.goods)
+function household(home,analysis,q,base){
+ const attrs=add(empty(),base)
  const seen=new Set(),ids=new Set(),boosts=new Set()
  for(const {s,applied} of analysis.incoming.get(home)){
   if(analysis.state.blocked.has(s.o))continue
@@ -20,6 +21,7 @@ function household(home,analysis,q){
    for(const k of q.priorities)if(gain(f.attrs,k)>0)boosts.add(k)
   }
  }
+ if(q.cityLevel)roundCity(attrs)
  return {home,attrs,people:Math.max(0,attrs.Population),
   ...householdChecks(q,attrs,ids,boosts,analysis.state.blocked.has(home))}
 }
@@ -37,14 +39,16 @@ function summarize(rows,q){
    if(row.attrs[k]<=0)violations[k]++
   }
  }
+ if(q.cityLevel)roundCity(totals)
  totals.Labor=Math.round(people*profiles[q.home].labor*100)/100
  const missed=people-covered
- return {homes:rows.length,coveredHomes,people,covered,missed,missedPercent:people?100*missed/people:100,
+ return {...(q.cityLevel?{city:cityStatus(q)}:{}),homes:rows.length,coveredHomes,people,covered,missed,missedPercent:people?100*missed/people:100,
   minimum,violations,unsafe,totals,passes:!unsafe&&withinTolerance(covered,people,q)}
 }
 export function score(plan,B,raw,analysis=district(plan,B)){
  const q=objective(raw,B)
- const rows=analysis.houses.filter(h=>h.id===q.home).map(h=>household(h,analysis,q))
+ const base=residenceBase(q)
+ const rows=analysis.houses.filter(h=>h.id===q.home).map(h=>household(h,analysis,q,base))
  const stats=summarize(rows,q)
  const {missing,fits,checks}=lotChecks(plan,q,analysis,rows.length)
  return {...stats,missing,fits,checks,passes:stats.passes&&fits&&!missing.length&&checks.passed}
@@ -53,7 +57,8 @@ export function score(plan,B,raw,analysis=district(plan,B)){
 export function evaluateTrial(plan,B,q){
  const a=district(plan,B)
  if(!a.state.checks.passed||!a.houses.length)return null
- const rows=a.houses.map(home=>household(home,a,q))
+ const base=residenceBase(q)
+ const rows=a.houses.map(home=>household(home,a,q,base))
  const {kept,reason}=retain(rows,q)
  if(!kept)return {reason}
  const stats=summarize(kept,q)

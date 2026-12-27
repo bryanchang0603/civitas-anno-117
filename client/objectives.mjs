@@ -1,12 +1,19 @@
+import {maxSide} from './search/objective.mjs'
+import {unlock} from './drainage.mjs'
 import {eligible,guards,metrics,objective,score} from './optimizer.mjs'
+import {tradeoffs,breakdown} from './frontier/view.mjs'
+import {levels} from './search/city-data.mjs'
+import {cultures,defaultCulture,cityStatus,impacts} from './search/city.mjs'
 import {solve} from './solve.mjs'
 import {profiles} from './profiles.mjs'
 import {display,level,tr} from './language.mjs'
 
 const label=k=>tr(({Money:'Income',Labor:'Workforce',FireSafety:'Fire Safety',Belief:'Faith'})[k]||k)
-const fmt=n=>Number(n.toFixed(2))
-const number=(id,title,n,min=8,max=128)=>'<label>'+tr(title)+'<input type="number" name="'+id+'" value="'+n+'" required min="'+min+'" max="'+max+'" step="1"></label>'
-const select=(id,title)=>'<label>'+tr(title)+'<select name="'+id+'"></select></label>'
+const fmt=n=>Number(n.toFixed(4))
+const effectsLine=status=>Object.entries(status.effects).filter(([,n])=>n)
+ .map(([k,n])=>label(k)+' '+(n>0?'+':'')+fmt(n)).join(' · ')||tr('None')
+const number=(id,title,n,min=8,max=maxSide)=>'<label>'+tr(title)+'<input type="number" name="'+id+'" value="'+n+'" required min="'+min+'" max="'+max+'" step="1"></label>'
+const select=(id,title)=>'<label>'+tr(title)+'<select aria-label="'+tr(title)+'" name="'+id+'"></select></label>'
 const options=(el,list,id)=>el.replaceChildren(...list.map(([key,name])=>new Option(name,key,false,String(key)===String(id))))
 const pct=s=>fmt(100-s.missedPercent)+'%'
 function summary(s){
@@ -16,6 +23,7 @@ export function objectiveCard(plan,B,analysis){
  if(!plan.objective)return ''
  const q=plan.objective,s=score(plan,B,q,analysis)
  return '<button class="goalCard" data-do="objectives"><span class="spread"><b>'+tr('Optimize')+' · '+q.width+' × '+q.height+'</b><span class="'+(s.passes?'':'goalWarn')+'">'+(s.passes?'✓':tr('Check layout'))+'</span></span>'+summary(s)+
+  (q.cityLevel?'<small>'+tr('City level')+' '+q.cityLevel+' · '+tr(q.romanisation)+' · '+q.cityImpact+'%</small>':'')+
   '<small>'+q.priorities.map(k=>label(k)+' '+fmt(s.totals[k])).join(' · ')+'</small>'+
   (s.unsafe?'<span class="goalWarn">'+tr('Check layout')+' · '+s.unsafe+'</span>':'')+'</button>'
 }
@@ -39,9 +47,12 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  '<div class="goalTriple">'+number('width','Width',q.width)+number('height','Height',q.height)+number('tolerance','Uncovered %',q.tolerance,0,100)+'</div>'+
  '<div class="goalPair">'+select('road','Road type')+select('coverage','Coverage model')+'</div>'+
  '<div class="methodLine">'+select('engine','Optimizer')+'<p id="methodHelp"></p></div>'+
+ '<div class="goalPair">'+select('cityLevel','City level')+select('cityImpact','City status impact')+'</div>'+
+ '<div id="cityDetail" hidden>'+select('romanisation','Romanisation')+'<p id="cityEffects"></p></div>'+
+ '<div id="landPicker" hidden>'+select('terrain','Terrain')+'<p id="landHelp"></p></div>'+
  '<div class="budgetLine"><label for="goalBudget">'+tr('Search budget')+'</label><select id="goalBudget" name="budget"></select></div>'+
  '<label class="goalFirst lockRoster"><input type="checkbox" name="lockRoster">'+tr('Keep baseline roads and source buildings. Only move buildings and repack homes.')+'</label>'+
- '<h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div>'+
+ '<div id="goalRanks"><h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div></div>'+
  '<h3>'+tr('Allow zero or negative')+'</h3><p>'+tr('Unchecked values must be positive at every home.')+'</p><div class="guardRow">'+
  guards.map(k=>'<label><input type="checkbox" name="guard" value="'+k+'" '+(q.allowNegative.includes(k)?'checked':'')+'>'+label(k)+'</label>').join('')+'</div>'+
  '<details><summary>'+tr('Settings')+'</summary><div id="estimate"></div></details></div>'+
@@ -56,17 +67,32 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  const presets=[0,1,5,10,30,60,120,300]
  options(fields.namedItem('budget'),presets.map(n=>[n,n?seconds(n):tr('Quick baseline')]),presets.includes(budget)?budget:5)
  const budgetControl=fields.namedItem('budget'),lock=fields.namedItem('lockRoster')
- const engine=fields.namedItem('engine')
+ const engine=fields.namedItem('engine'),terrain=fields.namedItem('terrain')
+ const initialLand=saved&&plan.region==='Celtic'?Object.keys(plan.marsh||{}).length:0
+ const terrainNames={dry:'Solid land',marsh:'Marshland',border:'Dry land and marsh'}
+ options(terrain,Object.entries(terrainNames).map(([key,value])=>[key,tr(value)]),
+  initialLand===q.width*q.height?'marsh':initialLand===Math.floor(q.width/2)*q.height?'border':'dry')
+ const useLand=()=>region.value==='Celtic'&&engine.value==='frontier'
+ const wet=()=>useLand()&&terrain.value!=='dry'
+ const assumptions=()=>tr(wet()?'Assumes full goods supply, shoreline gates and no advisors. Labor is gross workforce.':'Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')
+ function updateLand(){
+  el('#landPicker').hidden=!useLand()
+  el('#landHelp').textContent=wet()?tr('Adds Marsh Drainage and reserves space for gates and channels.'):''
+ }
+ const frontierLabel=tr('Pareto frontier')+' · '+tr('Population')+' / '+tr('Income')
  const originalLabel=tr('Original · Independent'),researchLabel=tr('Research · Flexible roads')
  let method='original'
- try{if(localStorage.getItem('civitas.search.method')==='research')method='research'}catch{}
- options(engine,[['original',originalLabel],['research',researchLabel]],method)
+ try{const saved=localStorage.getItem('civitas.search.method');if(['research','frontier'].includes(saved))method=saved}catch{}
+ options(engine,[['original',originalLabel],['research',researchLabel],['frontier',frontierLabel]],method)
  engine.onchange=budgetControl.onchange=()=>{
-  const research=engine.value==='research'
-  el('#methodHelp').textContent=research?tr('Simulated annealing places buildings, then removes unused road tiles.'):tr('The original search runs independently using street grids.')
-  lock.closest('label').hidden=research
-  lock.disabled=research||budgetControl.value==='0'
-  budgetControl.options[0].textContent=research?tr('64 attempts'):tr('Quick baseline')
+  const research=engine.value==='research',frontier=engine.value==='frontier'
+  updateLand()
+  if(home.value)estimate()
+  el('#goalRanks').hidden=frontier
+  el('#methodHelp').textContent=frontier?tr('Compare population and gross income. Automatic coverage requires a boost to both.'):research?tr('Simulated annealing places buildings, then removes unused road tiles.'):tr('The original search runs independently using street grids.')
+  lock.closest('label').hidden=research||frontier
+  lock.disabled=research||frontier||budgetControl.value==='0'
+  budgetControl.options[0].textContent=research||frontier?tr('64 attempts'):tr('Quick baseline')
  }
  engine.onchange()
  options(region,Object.entries(regions),q.region)
@@ -83,17 +109,41 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   el('#goalList').innerHTML=filtered.map(({d,attrs})=>'<label><input type="checkbox" value="'+d.id+'" '+(selected.has(d.id)?'checked':'')+'><img src="'+esc(source(d))+'" alt=""><span>'+esc(display(d))+'<small>'+d.w+' × '+d.h+' · '+Object.entries(attrs).filter(([,v])=>v).map(([k,v])=>label(k)+' '+(v>0?'+':'')+v).join(' · ')+'</small></span></label>').join('')||'<p>'+tr('No matching buildings')+'</p>'
   count()
  }
- const tech=()=>region.value===plan.region?plan.tech:[]
+ const tech=()=>{
+  const active=region.value===plan.region?plan.tech:[]
+  return wet()&&!active.includes(unlock)?[...active,unlock]:active
+ }
  function resetList(){
   list=eligible(B,region.value,+home.value,tech()).sort((a,b)=>display(a.d).localeCompare(display(b.d)))
   const ids=new Set(list.map(b=>b.d.id))
   selected=new Set([...selected].filter(id=>ids.has(id)))
   el('#findPick').value=''
   renderList()
-  const profile=profiles[home.value]
-  el('#estimate').innerHTML='<p>'+tr('Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')+'</p><p>'+tr('Population')+' +'+profile.goods.Population+' / '+tr('Residence')+' · '+tr('Workforce')+' × '+profile.labor+'<br>'+tr('Research')+' · '+(tech().map(tr).join(', ')||'0')+'<br>'+tr(plan.roadCost==='uniform'?'Uniform road costs':'Weighted road costs')+'</p>'
+  estimate()
  }
+ function estimate(){
+  const profile=profiles[home.value]
+  el('#estimate').innerHTML='<p>'+assumptions()+'</p><p>'+tr('Population')+' +'+profile.goods.Population+' / '+tr('Residence')+' · '+tr('Workforce')+' × '+profile.labor+'<br>'+tr('Research')+' · '+(tech().map(tr).join(', ')||'0')+'<br>'+tr(plan.roadCost==='uniform'?'Uniform road costs':'Weighted road costs')+'</p>'
+ }
+ const city=fields.namedItem('cityLevel'),impact=fields.namedItem('cityImpact'),culture=fields.namedItem('romanisation')
+ options(impact,impacts.map((v,i)=>[v,tr(['Easy','Normal','Advanced','Hard'][i])+' · '+v+'%']),q.cityImpact)
+ function updateCity(){
+  const level=Number(city.value)
+  el('#cityDetail').hidden=!level
+  impact.disabled=!level
+  culture.closest('label').hidden=region.value==='Roman'
+  const status=cityStatus({region:region.value,cityLevel:level,romanisation:culture.value,cityImpact:+impact.value})
+  el('#cityEffects').textContent=tr('Effect per Residence')+' · '+effectsLine(status)
+ }
+ city.onchange=impact.onchange=culture.onchange=updateCity
  function resetRegion(initial){
+  const r=region.value
+  if(!initial)terrain.value='dry'
+  updateLand()
+  const count=new Intl.NumberFormat(document.documentElement.lang)
+  options(city,[[0,'0 · '+tr('None')],...levels[r].map(([n],i)=>[i+1,(i+1)+' · '+count.format(n)+'+'])],initial?q.cityLevel:0)
+  options(culture,(r==='Roman'?['Roman']:cultures).map(c=>[c,tr(c)]),initial?q.romanisation:defaultCulture(r))
+  updateCity()
   options(home,getHomes(region.value).map(d=>[d.id,level(d)]),initial?q.home:null)
   options(fields.namedItem('road'),['Dirt Road','Paved Road','Marble Road'].map(k=>[k,tr(k)]),saved&&initial?Object.values(plan.roads)[0]:'Paved Road')
   if(!initial)selected.clear()
@@ -102,6 +152,7 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  resetRegion(true);priorities()
  region.onchange=()=>resetRegion(false)
  home.onchange=resetList
+ terrain.onchange=()=>{updateLand();resetList()}
  el('#findPick').oninput=renderList
  el('#clearPicks').onclick=()=>{selected.clear();renderList()}
  el('#goalList').onchange=e=>{const id=+e.target.value;e.target.checked?selected.add(id):selected.delete(id);count()}
@@ -118,41 +169,61 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   el('#proposal').hidden=!preview
   el('#useGoals').hidden=el('#editGoals').hidden=!preview
   run.hidden=preview
+  el('#useGoals').disabled=false
+  if(!preview)el('#proposal').replaceChildren()
+  el('#proposal').classList.remove('noSelection')
+  el('.goalBody').scrollTop=0
   msg.textContent=preview?tr('Replaces this browser’s current layout. Export a copy first to keep it.'):''
  }
  function preview(){
-  const {layout,stats:s,search}=result
+  const {search}=result
+  const panel=el('#proposal')
+  stage(true)
   const compare=search.baselineCovered===null?'':'<div class="spread"><span>'+tr('Baseline coverage')+'</span><b>'+search.baselineCovered+'</b></div>'
   const change=search.baselineSources===null?'':'<div class="spread"><span>'+tr('Sources before / after')+'</span><b>'+search.baselineSources+' / '+search.bestSources+'</b></div>'
   const research=search.strategy==='research'
-  const identity='<b>'+(research?researchLabel:originalLabel)+'</b>'
+  const identity='<b>'+(result.points?tr('Pareto frontier'):research?researchLabel:originalLabel)+'</b>'
   const trim=research?'<div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+search.potentialRoads+' / '+search.retainedRoads+'</b></div>':''
-  const report='<div class="searchReport">'+identity+trim+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
-  const keys=layout.objective.priorities
-  const counts=new Map()
-  for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
-  el('#proposal').innerHTML='<div class="lotPreview"><canvas></canvas><p>'+regions[layout.region]+' · '+layout.objective.width+' × '+layout.objective.height+' · '+level(B[layout.objective.home])+' × '+s.homes+'</p><p>'+tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span></p>'+report+'</div>'+
-   '<div class="goalResults"><h3>'+tr('Population')+'</h3>'+summary(s)+'<h3>'+tr('Priorities')+'</h3>'+keys.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join('')+
-   '<h3>'+tr('Minimum per home')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.minimum[k]<=0?'goalWarn':'')+'">'+s.minimum[k]+'</b></div>').join('')+
-   '<h3>'+tr('Buildings')+'</h3>'+[...counts].map(([id,n])=>'<div class="spread"><span>'+(selected.has(id)?'✓ ':'')+esc(display(B[id]))+'</span><b>× '+n+'</b></div>').join('')+
-   '<p>'+tr('Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')+'</p></div>'
-  stage(true)
-  drawLot(el('canvas'),layout,B,new Set(result.coveredKeys))
+  const water=wet()?'<div class="spread"><span>'+tr(terrainNames[terrain.value])+'</span><b>'+tr('Sluice gate')+' × '+result.layout.gates.length+' · '+tr('Channel')+' × '+Object.keys(result.layout.channels).length+'</b></div>':''
+  const report='<div class="searchReport">'+identity+water+trim+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
+  panel.innerHTML='<div class="lotPreview"><div id="tradeoffs" hidden></div><div class="chosenPlot"><canvas></canvas><p id="lotName"></p>'+
+   '<p>'+tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span></p></div>'+report+'</div><div class="goalResults"></div>'
+  function choose(point){
+   const {layout,stats:s,coveredKeys}=point
+   const q=layout.objective
+   const counts=new Map()
+   for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
+   el('#lotName').textContent=regions[layout.region]+' · '+q.width+' × '+q.height+' · '+level(B[q.home])+' × '+s.homes
+   el('.goalResults').innerHTML=(point.parts?breakdown(point):'')+
+    '<h3>'+tr('Population')+'</h3>'+summary(s)+
+    (point.parts?'':'<h3>'+tr('Priorities')+'</h3>'+q.priorities.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join(''))+
+    (s.city?'<h3>'+tr('City level')+' '+q.cityLevel+' · '+tr(q.romanisation)+' · '+q.cityImpact+'%</h3><p>'+tr('Effect per Residence')+' · '+effectsLine(s.city)+'</p>':'')+
+    '<h3>'+tr('Minimum per home')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.minimum[k]<=0?'goalWarn':'')+'">'+fmt(s.minimum[k])+'</b></div>').join('')+
+    '<h3>'+tr('Buildings')+'</h3>'+[...counts].map(([id,n])=>'<div class="spread"><span>'+(selected.has(id)?'✓ ':'')+esc(display(B[id]))+'</span><b>× '+n+'</b></div>').join('')+
+    '<p>'+assumptions()+'</p>'
+   drawLot(el('canvas'),layout,B,new Set(coveredKeys))
+  }
+  if(result.alternatives){
+   el('#tradeoffs').hidden=false
+   tradeoffs(el('#tradeoffs'),result,el('#useGoals'),choose)
+  }else choose(result)
  }
  el('#editGoals').onclick=()=>stage(false)
  el('#endGoals').onclick=()=>dialog.close()
- el('#useGoals').onclick=()=>{if(result?.stats?.passes){dialog.close();loadPlan(result.layout)}}
+ el('#useGoals').onclick=()=>{const chosen=result?.alternatives?result.alternatives[result.selectedIndex]:result
+  if(chosen?.stats?.passes){dialog.close();loadPlan(chosen.layout)}}
  dialog.onclose=()=>{controller?.abort();controller=null;worker?.terminate();worker=null}
  form.onsubmit=e=>{
   e.preventDefault()
-  if(controller)return
-  if(!active.size){msg.textContent=tr('Choose a priority');return}
+  if(controller||form.classList.contains('previewing'))return
+  if(engine.value!=='frontier'&&!active.size){msg.textContent=tr('Choose a priority');return}
   const data=new FormData(form)
-  const settings={populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+data.get('tolerance'),
+  const settings={cityLevel:+city.value,cityImpact:+impact.value,romanisation:culture.value,populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+data.get('tolerance'),
    required:[...selected],allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
   budget=Number(data.get('budget'))
   try{localStorage.setItem(storageKey,String(budget));localStorage.setItem('civitas.search.method',engine.value)}catch{}
-  const opts={budgetSeconds:budget,strategy:engine.value==='research'?'research':data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  const opts={budgetSeconds:budget,strategy:engine.value!=='original'?engine.value:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  if(engine.value==='frontier')opts.terrain=useLand()?terrain.value:'dry'
   const task=controller=new AbortController()
   const panel=el('.goalBody')
   panel.inert=true
@@ -169,7 +240,8 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
    stopButton.disabled=task.signal.aborted||status.bestCovered===null
    const best=status.bestCovered===null?'—':status.bestCovered
    const time=seconds(status.elapsedMs/1000)+(budget?' / '+seconds(budget):'')
-   msg.innerHTML='<span class="searchLine">'+time+' · '+tr('Attempts')+' '+status.attempts+' · '+tr('Best covered population')+' <b>'+best+'</b></span>'+
+   const progress=engine.value==='frontier'?tr('Layouts')+' <b>'+(status.frontierCount||0)+'</b>':tr('Best covered population')+' <b>'+best+'</b>'
+   msg.innerHTML='<span class="searchLine">'+time+' · '+tr('Attempts')+' '+status.attempts+' · '+progress+'</span>'+
      '<progress max="100" value="'+status.progress+'"></progress>'
   }
   update({progress:0,attempts:0,bestCovered:null,elapsedMs:0})
@@ -183,6 +255,12 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   }
   function finish(candidate){
    if(task!==controller)return
+   if(candidate?.bound){
+    const {attributes,needed,available}=candidate.bound
+    stop()
+    msg.textContent=tr('Safety limit unreachable')+' · '+attributes.map(label).join(' + ')+' · '+available+' < '+needed
+    return
+   }
    if(!candidate?.stats?.passes){fail(candidate?.reason);return}
    result=candidate;stop();preview()
   }
@@ -211,8 +289,17 @@ function drawLot(canvas,layout,B,covered){
  const ctx=canvas.getContext('2d')
  ctx.scale(scale,scale)
  ctx.fillStyle='#e3e6d2';ctx.fillRect(0,0,width,height)
+ ctx.fillStyle='#cadbbe'
+ for(const key of Object.keys(layout.marsh||{}))ctx.fillRect(...key.split(',').map(Number),1,1)
  ctx.fillStyle='#b9ac92'
  for(const key of Object.keys(layout.roads))ctx.fillRect(...key.split(',').map(Number),1,1)
+ ctx.fillStyle='#4787a6'
+ for(const key of Object.keys(layout.channels||{})){
+  const [x,y]=key.split(',').map(Number)
+  ctx.fillRect(x,y+.12,1,.76)
+ }
+ ctx.fillStyle='#225576'
+ for(const g of layout.gates||[])ctx.fillRect(g.x,g.y,g.w,g.h)
  for(const o of layout.items){
   ctx.fillStyle=B[o.id].resident?(covered.has(o.x+','+o.y)?'#388465':'#b45635'):'#c79238'
   ctx.fillRect(o.x+.1,o.y+.1,o.w-.2,o.h-.2)

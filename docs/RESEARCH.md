@@ -4,9 +4,9 @@ Choose **Optimize → Optimizer → Research · Flexible roads** or set `strateg
 
 ## What is independent?
 
-**Original · Independent** is still the default. Its [search](../client/optimizer.mjs) and [candidate generator](../client/search/candidates.mjs) are frozen at [7c3b28a](https://github.com/bryanchang0603/civitas-anno-117/commit/7c3b28a8aebc9409591c4dda2d3810fa674d68d4). The [research search](../client/research/solver.mjs) has its own proposal generator, random stream and best layout. Neither method uses the other's templates, candidate layouts, tuning state, scores from previous runs or fallback solver. The editor remembers the selected method locally.
+**Original · Independent** is still the default. Its [search](../client/optimizer.mjs) and [candidate generator](../client/search/candidates.mjs) retain the decisions from [7c3b28a](https://github.com/bryanchang0603/civitas-anno-117/commit/7c3b28a8aebc9409591c4dda2d3810fa674d68d4). The [research search](../client/research/solver.mjs) has its own proposal generator, random stream and best layout. Neither method uses the other's templates, candidate layouts, tuning state, scores from previous runs or fallback solver. The editor remembers the selected method locally.
 
-Both methods use the same catalog, eligibility rules, household checks, safe-home retention, coverage engine and ranking. This keeps the interpretation of an objective constant. [Regression tests](../mcp/research.test.mjs) check the original files against stored digests and replay a fixed search before and after a research run. The [comparison runner](../benchmarks/independent.mjs) runs each optimizer in a separate process, then validates and scores returned layouts in the parent.
+Both methods use the same catalog, eligibility rules, household checks, safe-home retention, coverage engine and ranking. This keeps the interpretation of an objective constant. [Regression tests](../mcp/research.test.mjs) check the original files against stored digests after reversing only the import and expression for the new shared city-level input and replay a fixed search before and after a research run. The [comparison runner](../benchmarks/independent.mjs) runs each optimizer in a separate process, then validates and scores returned layouts in the parent.
 
 ## Which algorithms are reused?
 

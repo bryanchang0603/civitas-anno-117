@@ -1,14 +1,14 @@
 // Construction only. Each trial creates fresh items and roads.
 import {xy} from '../engine.mjs'
 import {initMarsh} from '../drainage.mjs'
-import {profiles} from '../profiles.mjs'
+import {residenceBase} from './city.mjs'
 import {guards} from './objective.mjs'
 import {add,empty,gain} from './effects.mjs'
 
 // A trial uses every requested type. In automatic mode the entire eligible
 // catalog competes for the user's goals. Vary compactness versus raw output.
 function choose(q,pool,trial,random){
- const chosen=[],base=add(empty(),profiles[q.home].goods)
+ const chosen=[],base=add(empty(),residenceBase(q))
  const include=b=>{chosen.push(b);add(base,b.attrs)}
  for(const id of q.required)include(pool.find(b=>b.d.id===id))
  function pick(utility,index){

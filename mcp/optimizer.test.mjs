@@ -70,7 +70,7 @@ test('large lots use repeated blocks and recheck all effects after combining',()
  assert.deepEqual(evaluate(r.layout).objectiveScore,r.stats)
 })
 test('invalid and impossible settings never return an applicable result',()=>{
- for(const changes of [{width:0},{height:129},{home:6414},{allowNegative:['Money']},{priorities:[]},{tolerance:-1},{required:[3527,3527]}])
+ for(const changes of [{width:0},{height:139},{home:6414},{allowNegative:['Money']},{priorities:[]},{tolerance:-1},{required:[3527,3527]}])
   assert.throws(()=>objective({...standard,...changes},B))
  assert.throws(()=>generate({objective:{...standard,required:[5570]}}))
  assert.throws(()=>generate({objective:standard,tech:['Marsh Drainage']}))

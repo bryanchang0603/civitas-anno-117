@@ -9,13 +9,18 @@ import {objective,score,optimize} from '../client/optimizer.mjs'
 import {cases} from '../benchmarks/cases.mjs'
 
 const {objective:q,coverage}=cases[0]
-test('the original search remains frozen at 7c3b28a and runs independently',()=>{
+test('original search stays at 7c3b28a except for the shared city input and runs independently',()=>{
  for(const [file,digest] of Object.entries({
   'optimizer.mjs':'b8815a7440efb8b2b245723fcb34d5cac69b90c4f08e90fbef831d215c340f41',
   'search/candidates.mjs':'ffdef1f26252e0a1e48f9c3d5797cf837f2b454f53556a4ea86d2699d46b9487'
  })){
   const text=readFileSync(new URL('../client/'+file,import.meta.url),'utf8').replaceAll('\r\n','\n')
-  assert.equal(createHash('sha256').update(text).digest('hex'),digest)
+  // Compare against the original digest after reversing exactly the two
+  // expressions needed to read the city-adjusted per-residence starting values.
+  const original=file==='search/candidates.mjs'?text
+   .replace("import {residenceBase} from './city.mjs'","import {profiles} from '../profiles.mjs'")
+   .replace('residenceBase(q)','profiles[q.home].goods'):text
+  assert.equal(createHash('sha256').update(original).digest('hex'),digest)
  }
  const previous=optimize(B,q,{coverage,extraTrials:12})
  const a=optimizeResearch(B,q,{coverage,seed:218})

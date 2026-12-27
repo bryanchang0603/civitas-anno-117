@@ -40,6 +40,13 @@ test('stdio handshake, discovery, all seven tools, and recovery after rejected i
  assert.ok(experimental.stats.passes&&experimental.search.retainedRoads<=experimental.search.potentialRoads)
  assert.deepEqual((await call('analyze_layout',{layout:experimental.layout})).objectiveScore,experimental.stats)
  assert.ok((await client.callTool({name:'optimize_layout',arguments:{objective,seed:961}})).isError)
+ const frontier=await call('optimize_layout',{objective:{...objective,cityLevel:3},strategy:'frontier',minPopulation:1})
+ assert(frontier.points.length>0&&!frontier.alternatives)
+ assert.equal(frontier.stats.city.effects.FireSafety,-.5)
+ assert.deepEqual((await call('analyze_layout',{layout:frontier.layout})).objectiveScore,frontier.stats)
+ const mixed=await call('optimize_layout',{objective:{region:'Celtic',home:6471,width:36,height:28,cityLevel:6},
+  strategy:'frontier',terrain:'border',tech:['Marsh Drainage']})
+ assert((await call('validate_layout',{layout:mixed.layout})).drainage.active>0)
  const lookup=await call('list_buildings',{region:'Roman',ids:[3174],full:true})
  assert.equal(lookup.buildings[0].name,'Bakery')
  assert.equal((await call('list_research',{})).research.length,26)

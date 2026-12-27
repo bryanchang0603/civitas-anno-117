@@ -38,11 +38,13 @@ register('validate_layout','Check province, footprints, roads, research and drai
   args=>validate(args.layout))
 register('analyze_layout','Default coverage excludes flooded or roadless sources and homes. Set layout.operational=false for potential reach. Counts negative effects too. Set detail=true for source distances and unmet goals.',
   {layout,required:goals,detail:z.boolean().default(false),paths:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail||args.paths,args.paths))
-register('optimize_layout','Generate a new flat lot. home is a residence GUID. required contains mandatory building types, or [] for automatic selection. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must exceed zero per home unless in allowNegative.',{
+register('optimize_layout','Generate a new district. home is a residence GUID. required contains mandatory building types, or [] for automatic selection. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must exceed zero per home unless in allowNegative.',{
   budgetSeconds:z.int().min(0).max(300).default(0).describe('Total search time, checked between proposals. Zero runs the selected method’s quick pass plus extraTrials.'),
   extraTrials:z.int().min(0).max(10000).default(0).describe('Reproducible extra attempts after the quick pass. Do not combine with a positive time budget.'),
-  strategy:z.enum(['refine','moveOnly','templates','research']).default('refine').describe('Independent methods. Original grid refinement, locked roads and source counts, extended templates, or research with building-first annealing and road pruning.'),
-  seed:z.int().min(1).max(2147483646).optional().describe('Research only. Private random stream, default 117.'),
+  strategy:z.enum(['refine','moveOnly','templates','research','frontier']).default('refine').describe('Independent methods. Original grid refinement, locked roads and source counts, extended templates, research with building-first annealing, or frontier to compare total population and gross income. Frontier overrides priority order and populationFirst.'),
+  terrain:z.enum(['dry','marsh','border']).optional().describe('Frontier only. Defaults to dry. Albion marsh or border requires Marsh Drainage in tech and places shoreline gates.'),
+  minPopulation:z.int().nonnegative().optional().describe('Frontier only. Select the highest-income point meeting this population floor. Does not change the search.'),
+  seed:z.int().min(1).max(2147483646).optional().describe('Research or frontier. Private random stream, default 117.'),
   objective:settings,tech:layout.shape.tech,coverage:layout.shape.coverage,roadCost:layout.shape.roadCost,
   road:z.enum(['Dirt Road','Paved Road','Marble Road']).default('Paved Road')
 },generate)

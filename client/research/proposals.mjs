@@ -1,7 +1,7 @@
 // Proposal operators for annealing. No templates or incumbent from the original optimizer.
 import {guards} from '../search/objective.mjs'
 import {gain,empty,add} from '../search/effects.mjs'
-import {profiles} from '../profiles.mjs'
+import {residenceBase} from '../search/city.mjs'
 import {openNetwork} from './network.mjs'
 import {initMarsh} from '../drainage.mjs'
 
@@ -13,7 +13,7 @@ const home=(q,x,y)=>({id:q.home,x,y,w:3,h:3})
 // A compact set-cover heuristic to seed the annealer. Estimate effects under
 // full overlap only for choosing facilities. Real coverage is scored per house.
 function roster(q,pool,rng,variant){
- const used=new Set(),selected=[],total=add(empty(),profiles[q.home].goods)
+ const used=new Set(),selected=[],total=add(empty(),residenceBase(q))
  const unmet=new Set(q.required.length?[]:q.priorities)
  function take(b){
   used.add(b.d.id);selected.push(b.d);add(total,b.attrs)
