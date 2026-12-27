@@ -1,4 +1,4 @@
-import {eligible,guards,metrics,objective,score,optimize} from './optimizer.mjs'
+import {eligible,guards,metrics,objective,score,runSearch} from './optimizer.mjs'
 import {profiles} from './profiles.mjs'
 import {display,level,tr} from './language.mjs'
 
@@ -27,12 +27,18 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  const q=objective(saved??{region:plan.region,home:selectedHome||plan.items.find(o=>B[o.id].resident)?.id||getHomes(plan.region)[0].id},B)
  let selected=new Set(q.required),order=[...q.priorities,...metrics.filter(k=>!q.priorities.includes(k))]
  const active=new Set(q.priorities)
- let worker=null,result=null,list=[]
+ let worker=null,result=null,list=[],controller=null
+ const seconds=n=>new Intl.NumberFormat(document.documentElement.lang,{style:'unit',unit:'second',unitDisplay:'short',maximumFractionDigits:1}).format(n)
+ const storageKey='civitas.search.seconds'
+ let budget=5
+ try{const saved=localStorage.getItem(storageKey);if(saved!==null)budget=Number(saved)}catch{}
  dialog.innerHTML='<div class="mhead"><h2>'+tr('Optimize')+'</h2><button type="button" id="endGoals" aria-label="'+tr('Close')+'">×</button></div>'+
  '<form id="goals"><div class="goalBody"><div class="goalConfig">'+
  '<div class="goalPair">'+select('region','Province')+select('home','Residence')+'</div>'+
  '<div class="goalTriple">'+number('width','Width',q.width)+number('height','Height',q.height)+number('tolerance','Uncovered %',q.tolerance,0,100)+'</div>'+
  '<div class="goalPair">'+select('road','Road type')+select('coverage','Coverage model')+'</div>'+
+ '<div class="budgetLine"><label for="goalBudget">'+tr('Search budget')+'</label><select id="goalBudget" name="budget"></select></div>'+
+ '<label class="goalFirst lockRoster"><input type="checkbox" name="lockRoster">'+tr('Keep baseline roads and source buildings. Only move buildings and repack homes.')+'</label>'+
  '<h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div>'+
  '<h3>'+tr('Allow zero or negative')+'</h3><p>'+tr('Unchecked values must be positive at every home.')+'</p><div class="guardRow">'+
  guards.map(k=>'<label><input type="checkbox" name="guard" value="'+k+'" '+(q.allowNegative.includes(k)?'checked':'')+'>'+label(k)+'</label>').join('')+'</div>'+
@@ -41,9 +47,15 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  '<p>'+tr('Select required buildings or leave empty to use all eligible types. Safety support is automatic.')+' '+tr('Automatic coverage requires a boost to every chosen attribute.')+'</p>'+
  '<input type="search" id="findPick" placeholder="'+tr('Buildings, goods, needs')+'" aria-label="'+tr('Filter')+'"><div id="goalList"></div></div>'+
  '<section id="proposal" hidden></section></div>'+
- '<div class="goalFooter"><span id="goalMessage" role="status"></span><button type="button" id="editGoals" hidden>'+tr('Settings')+'</button><button type="submit" class="active" id="runGoals">'+tr('Generate layout')+'</button><button type="button" class="active" id="useGoals" hidden>'+tr('Apply layout')+'</button></div></form>'
+ '<div class="goalFooter"><span id="goalMessage" role="status"></span><button type="button" id="stopGoals" hidden>'+tr('Keep best so far')+'</button><button type="button" id="editGoals" hidden>'+tr('Settings')+'</button><button type="submit" class="active" id="runGoals">'+tr('Generate layout')+'</button><button type="button" class="active" id="useGoals" hidden>'+tr('Apply layout')+'</button></div></form>'
  const form=el('form'),fields=form.elements,msg=el('#goalMessage'),run=el('#runGoals')
  const region=fields.namedItem('region'),home=fields.namedItem('home')
+ const stopButton=el('#stopGoals')
+ const presets=[0,1,5,10,30,60,120,300]
+ options(fields.namedItem('budget'),presets.map(n=>[n,n?seconds(n):tr('Quick baseline')]),presets.includes(budget)?budget:5)
+ const budgetControl=fields.namedItem('budget'),lock=fields.namedItem('lockRoster')
+ budgetControl.onchange=()=>{lock.disabled=budgetControl.value==='0';if(lock.disabled)lock.checked=false}
+ budgetControl.onchange()
  options(region,Object.entries(regions),q.region)
  options(fields.namedItem('coverage'),[['radius',tr('Game effect scopes')],['road',tr('Road distance')],['connected',tr('Connected radius')]],plan.coverage)
  function priorities(){
@@ -96,11 +108,14 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   msg.textContent=preview?tr('Replaces this browser’s current layout. Export a copy first to keep it.'):''
  }
  function preview(){
-  const {layout,stats:s}=result
+  const {layout,stats:s,search}=result
+  const compare=search.baselineCovered===null?'':'<div class="spread"><span>'+tr('Baseline coverage')+'</span><b>'+search.baselineCovered+'</b></div>'
+  const change=search.baselineSources===null?'':'<div class="spread"><span>'+tr('Sources before / after')+'</span><b>'+search.baselineSources+' / '+search.bestSources+'</b></div>'
+  const report='<div class="searchReport">'+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
   const keys=layout.objective.priorities
   const counts=new Map()
   for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
-  el('#proposal').innerHTML='<div class="lotPreview"><canvas></canvas><p>'+regions[layout.region]+' · '+layout.objective.width+' × '+layout.objective.height+' · '+level(B[layout.objective.home])+' × '+s.homes+'</p><p>'+tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span></p></div>'+
+  el('#proposal').innerHTML='<div class="lotPreview"><canvas></canvas><p>'+regions[layout.region]+' · '+layout.objective.width+' × '+layout.objective.height+' · '+level(B[layout.objective.home])+' × '+s.homes+'</p><p>'+tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span></p>'+report+'</div>'+
    '<div class="goalResults"><h3>'+tr('Population')+'</h3>'+summary(s)+'<h3>'+tr('Priorities')+'</h3>'+keys.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join('')+
    '<h3>'+tr('Minimum per home')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.minimum[k]<=0?'goalWarn':'')+'">'+s.minimum[k]+'</b></div>').join('')+
    '<h3>'+tr('Buildings')+'</h3>'+[...counts].map(([id,n])=>'<div class="spread"><span>'+(selected.has(id)?'✓ ':'')+esc(display(B[id]))+'</span><b>× '+n+'</b></div>').join('')+
@@ -111,37 +126,61 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  el('#editGoals').onclick=()=>stage(false)
  el('#endGoals').onclick=()=>dialog.close()
  el('#useGoals').onclick=()=>{if(result?.stats?.passes){dialog.close();loadPlan(result.layout)}}
- dialog.onclose=()=>{worker?.terminate();worker=null}
+ dialog.onclose=()=>{controller?.abort();controller=null;worker?.terminate();worker=null}
  form.onsubmit=e=>{
   e.preventDefault()
+  if(controller)return
   if(!active.size){msg.textContent=tr('Choose a priority');return}
   const data=new FormData(form)
   const settings={populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+data.get('tolerance'),
    required:[...selected],allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
-  const opts={coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
-  worker?.terminate()
-  run.disabled=true
+  budget=Number(data.get('budget'))
+  try{localStorage.setItem(storageKey,String(budget))}catch{}
+  const opts={budgetSeconds:budget,strategy:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  const task=controller=new AbortController()
   const panel=el('.goalBody')
   panel.inert=true
-  msg.textContent=tr('Optimize')+'…'
-  const stop=()=>{worker?.terminate();worker=null;run.disabled=false;panel.inert=false}
-  const fail=error=>{stop();msg.textContent=tr(error||'No layout fits')}
+  run.hidden=true
+  stopButton.disabled=true
+  stopButton.hidden=false
+  stopButton.onclick=()=>{
+   stopButton.disabled=true
+   task.abort()
+   if(worker)worker.postMessage({stop:true})
+  }
+  function update(status){
+   if(task!==controller)return
+   stopButton.disabled=task.signal.aborted||status.bestCovered===null
+   const best=status.bestCovered===null?'—':status.bestCovered
+   const time=seconds(status.elapsedMs/1000)+(budget?' / '+seconds(budget):'')
+   msg.innerHTML='<span class="searchLine">'+time+' · '+tr('Attempts')+' '+status.attempts+' · '+tr('Best covered population')+' <b>'+best+'</b></span>'+
+     '<progress max="100" value="'+status.progress+'"></progress>'
+  }
+  update({progress:0,attempts:0,bestCovered:null,elapsedMs:0})
+  function stop(){
+   worker?.terminate();worker=null;controller=null
+   run.hidden=false;panel.inert=false;stopButton.hidden=true
+  }
+  function fail(error){
+   if(task!==controller)return
+   stop();msg.textContent=tr(error||'Generation failed')
+  }
   function finish(candidate){
+   if(task!==controller)return
    if(!candidate?.stats?.passes){fail(candidate?.reason);return}
    result=candidate;stop();preview()
   }
-  // Embedded browsers can deny module workers. Keep generation available there.
-  function fallback(){
-   worker?.terminate()
-   worker=null
-   if(!dialog.open)return
-   try{finish(optimize(B,settings,opts))}catch{fail('Generation failed')}
+  // A cooperative fallback keeps the controls responsive without module workers.
+  async function fallback(){
+   if(task!==controller||!dialog.open)return
+   worker?.terminate();worker=null
+   try{finish(await runSearch(B,settings,opts,update,task.signal))}catch{fail()}
   }
   try{
    worker=new Worker(new URL('./optimizer-worker.mjs',import.meta.url),{type:'module'})
    worker.onerror=e=>{e.preventDefault();fallback()}
    worker.onmessage=({data})=>{
-    if('progress' in data){msg.textContent=tr('Optimize')+' · '+data.progress+'%';return}
+    if(data.status){update(data.status);return}
     if(data.error){fail(data.error);return}
     finish(data.result)
    }

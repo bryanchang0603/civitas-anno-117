@@ -1,0 +1,63 @@
+// Shared by the editor, MCP, the baseline search and refinement.
+import {profiles} from '../profiles.mjs'
+import {xy} from '../engine.mjs'
+import {district} from '../infrastructure.mjs'
+import {objective,guards} from './objective.mjs'
+import {householdChecks,withinTolerance,lotChecks,retain} from './constraints.mjs'
+
+import {empty,add,gain} from './effects.mjs'
+
+function household(home,analysis,q){
+ const base=profiles[q.home],attrs=add(empty(),base.goods)
+ const seen=new Set(),ids=new Set(),boosts=new Set()
+ for(const {s,applied} of analysis.incoming.get(home)){
+  if(analysis.state.blocked.has(s.o))continue
+  ids.add(s.d.id)
+  for(const f of applied){
+   if(seen.has(f.id))continue
+   seen.add(f.id)
+   add(attrs,f.attrs)
+   for(const k of q.priorities)if(gain(f.attrs,k)>0)boosts.add(k)
+  }
+ }
+ return {home,attrs,people:Math.max(0,attrs.Population),
+  ...householdChecks(q,attrs,ids,boosts,analysis.state.blocked.has(home))}
+}
+function summarize(rows,q){
+ const totals=empty(),minimum={},violations={}
+ let people=0,covered=0,coveredHomes=0,unsafe=0
+ for(const k of guards){minimum[k]=null;violations[k]=0}
+ for(const row of rows){
+  add(totals,row.attrs)
+  people+=row.people
+  if(row.covered){covered+=row.people;coveredHomes++}
+  if(!row.safe)unsafe++
+  for(const k of guards){
+   minimum[k]=Math.min(minimum[k]??Infinity,row.attrs[k])
+   if(row.attrs[k]<=0)violations[k]++
+  }
+ }
+ totals.Labor=Math.round(people*profiles[q.home].labor*100)/100
+ const missed=people-covered
+ return {homes:rows.length,coveredHomes,people,covered,missed,missedPercent:people?100*missed/people:100,
+  minimum,violations,unsafe,totals,passes:!unsafe&&withinTolerance(covered,people,q)}
+}
+export function score(plan,B,raw,analysis=district(plan,B)){
+ const q=objective(raw,B)
+ const rows=analysis.houses.filter(h=>h.id===q.home).map(h=>household(h,analysis,q))
+ const stats=summarize(rows,q)
+ const {missing,fits,checks}=lotChecks(plan,q,analysis,rows.length)
+ return {...stats,missing,fits,checks,passes:stats.passes&&fits&&!missing.length&&checks.passed}
+}
+
+export function evaluateTrial(plan,B,q){
+ const a=district(plan,B)
+ if(!a.state.checks.passed||!a.houses.length)return null
+ const rows=a.houses.map(home=>household(home,a,q))
+ const {kept,reason}=retain(rows,q)
+ if(!kept)return {reason}
+ const stats=summarize(kept,q)
+ const homes=new Set(kept.map(row=>row.home))
+ const layout={...plan,items:plan.items.filter(o=>o.id!==q.home||homes.has(o))}
+ return {stats,layout,sources:a.sources.length,coveredKeys:kept.filter(row=>row.covered).map(r=>xy(r.home.x,r.home.y))}
+}

@@ -21,6 +21,8 @@ npm start
 
 **Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–128 tiles per side. Select required building types or leave the list empty for automatic selection. The default allows 10% of residents to miss one or more requirements. Health, fire safety and happiness must each exceed zero at every home unless you allow a specific exception. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
 
+**Choose a search budget.** Quick baseline tries 18–64 templates. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. Keep the best result early or lock the baseline roads and the types and counts of non-residential buildings. The preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
+
 **Interpret the estimate.** The search builds a new solid-land district, with roads and automatic support buildings. It assumes regular goods are supplied, reuses active technology in the same province and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
 
 **Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
@@ -49,6 +51,8 @@ npm start
 **理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
 
 **优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 128 格的矩形地块。可指定必选建筑，留空时自动筛选。默认允许最多 10% 的人口缺少一项或多项覆盖。每座住所的健康度、消防安全和幸福度均须大于零，可单独允许某项为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+
+**设置搜索时间。** 快速基准会尝试 18 至 64 个模板。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
 
 **估算假设。** 搜索在新建的实地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，沿用同一行省的已选研究，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
 

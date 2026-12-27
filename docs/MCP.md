@@ -32,7 +32,7 @@ The seven tools are read-only. They accept JSON values, never file paths, and do
 | `example_layout` | `region` = `Roman` or `Celtic` | Editable example in `layout`. 可编辑的样例布局 |
 | `validate_layout` | `layout` | Rejects invalid geometry, reports flooding and channel capacity. 检查重叠、积水和水闸容量 |
 | `analyze_layout` | `layout`, optional `required`, `detail` | Coverage, road isolation and per-home gaps. 覆盖、路网及逐户缺项 |
-| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
+| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
 | `compare_layouts` | `layouts` (2–8), optional `required` | Scores in input order, with deltas from candidate 0. 按输入顺序返回各方案与首个方案的差异 |
 
 ## Example tool arguments · 调用参数示例
@@ -112,7 +112,15 @@ Try the following arguments with the local MCP server. The example requests a Ba
 }
 ```
 
-**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 128, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground. It tests different street grids, building rotations, repeated blocks and sources. The search is deterministic and bounded. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
+**Budget.** Without a budget the MCP server runs only the original 18–64 attempts. For a repeatable experiment add `"extraTrials": 128` at the top level alongside `objective` (0–10,000). For an interactive search set `"budgetSeconds": 5` (1–300) and allow enough client timeout for the request. Use only one positive budget at a time. The timer includes the baseline and is checked between attempts, so one attempt and final scoring may run over.
+
+**Strategy.** The default `refine` mixes local edits and fresh grids. In automatic mode local edits can add or substitute source buildings. Use `moveOnly` to lock the completed baseline’s roads and non-residential types and counts. It stops when the baseline finds no feasible layout. Use `templates` to continue the original generator as a control.
+
+**Progress.** The returned `search` gives `elapsedMs`, `attempts`, evaluated `trials`, `improvements`, and the attempt number of the `lastImprovement`. Check `baselineComplete` before comparing `baselineCovered` with `bestCovered` or `baselineSources` with `bestSources`. Missing results are null. With attribute-first ranking the winning layout can cover fewer people.
+
+**搜索预算与策略。** MCP 默认仅执行 18 至 64 次基准尝试。在 `objective` 同级设置 `extraTrials`（最多 10,000 次额外尝试）可复现实验，或设置包含基准在内的 `budgetSeconds`（1 至 300 秒）。两者不能同时为正数。每次尝试之间检查时间，最终评分可能稍微超时。默认 `refine` 结合局部调整与新路网，`moveOnly` 固定基准道路和非住宅建筑种类与数量，`templates` 延续原模板生成器。查看 `search.baselineComplete` 判断基准是否完成，再比较覆盖人口和建筑数量。
+
+**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 128, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground. It tests different street grids, building rotations, repeated blocks and sources. Fixed attempt counts are deterministic. Time limits depend on device speed. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
 
 **Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. In this automatic mode each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
 

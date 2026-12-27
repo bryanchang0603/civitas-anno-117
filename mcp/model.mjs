@@ -4,7 +4,7 @@ import data from '../client/data.json' with {type:'json'}
 import {traceRoute, xy, sample} from '../client/engine.mjs'
 import {albionSample, readTerrain, upgrade, unlock} from '../client/drainage.mjs'
 
-import {metrics,guards,score,optimize} from '../client/optimizer.mjs'
+import {metrics,guards,score,optimize,runSearch} from '../client/optimizer.mjs'
 import {district,inspectInfrastructure} from '../client/infrastructure.mjs'
 
 export const {buildings,technologies}=data
@@ -144,8 +144,11 @@ export function evaluate(raw,required,detail=false,paths=false){
     ...(detail?{perHome}:{})}
 }
 
-export function generate({objective,road,coverage,roadCost,tech}){
+export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy},signal){
   const q=settings.parse(objective)
   const base=normalize({region:q.region,items:[],tech,coverage,roadCost})
-  return optimize(buildings,q,{road:road??'Paved Road',tech:base.tech,coverage:base.coverage,roadCost:base.roadCost})
+  const options={road:road??'Paved Road',tech:base.tech,coverage:base.coverage,roadCost:base.roadCost,
+    budgetSeconds,extraTrials,strategy}
+  if(signal)return runSearch(buildings,q,options,()=>{},signal)
+  return optimize(buildings,q,options)
 }

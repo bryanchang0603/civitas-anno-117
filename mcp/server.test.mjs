@@ -28,6 +28,11 @@ test('stdio handshake, discovery, all seven tools, and recovery after rejected i
  assert.ok(opt.stats.passes&&opt.stats.covered>0)
  assert.deepEqual((await call('analyze_layout',{layout:opt.layout})).objectiveScore,opt.stats)
  assert.ok((await call('validate_layout',{layout:opt.layout})).checks.passed)
+ const objective={region:'Roman',home:3087,width:24,height:20}
+ const extra=await call('optimize_layout',{objective,extraTrials:8,strategy:'moveOnly'})
+ assert.equal(extra.search.attempts,extra.search.baselineAttempts+8)
+ assert.equal(extra.search.baselineSources,extra.search.bestSources)
+ assert.ok((await client.callTool({name:'optimize_layout',arguments:{objective,extraTrials:1,budgetSeconds:1}})).isError)
  const lookup=await call('list_buildings',{region:'Roman',ids:[3174],full:true})
  assert.equal(lookup.buildings[0].name,'Bakery')
  assert.equal((await call('list_research',{})).research.length,26)
