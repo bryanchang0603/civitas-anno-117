@@ -1,4 +1,5 @@
 // Proposal operators for annealing. No templates or incumbent from the original optimizer.
+import {mayAdd,optionalBonuses,tryBonuses,partialStart} from '../search/selection.mjs'
 import {guards} from '../search/objective.mjs'
 import {gain,empty,add} from '../search/effects.mjs'
 import {residenceBase} from '../search/city.mjs'
@@ -12,16 +13,17 @@ const home=(q,x,y)=>({id:q.home,x,y,w:3,h:3})
 
 // A compact set-cover heuristic to seed the annealer. Estimate effects under
 // full overlap only for choosing facilities. Real coverage is scored per house.
-function roster(q,pool,rng,variant){
- const used=new Set(),selected=[],total=add(empty(),residenceBase(q))
- const unmet=new Set(q.required.length?[]:q.priorities)
+function roster(q,pool,rng,index,bonuses){
+ const variant=index%3===2,base=residenceBase(q)
+ const used=new Set(),selected=[],total=add(empty(),base)
+ const unmet=new Set(!q.required.length&&bonuses?q.priorities:[])
  function take(b){
   used.add(b.d.id);selected.push(b.d);add(total,b.attrs)
   for(const k of unmet)if(gain(b.attrs,k)>0)unmet.delete(k)
  }
  for(const id of q.required)take(pool.find(b=>b.d.id===id))
  for(let pass=0;pass<pool.length;pass++){
-  const unsafe=guards.filter(k=>!q.allowNegative.includes(k)&&total[k]<=0)
+  const unsafe=guards.filter(k=>!q.allowNegative.includes(k)&&total[k]<=0&&(!partialStart(q,index)||!(base[k]>0)))
   if(!unsafe.length&&!unmet.size)break
   let best=null,high=0
   for(const b of pool){
@@ -51,13 +53,14 @@ function extras(q,pool,sites){
 }
 
 function start(q,pool,rng,index){
- const sources=roster(q,pool,rng,index%3===2)
+ const bonuses=tryBonuses(q,index)
+ const sources=roster(q,pool,rng,index,bonuses)
  const area=sources.reduce((s,d)=>s+d.w*d.h,0)
- if(!sources.length||area+10>q.width*q.height)return
+ if((!sources.length&&!optionalBonuses(q))||area+10>q.width*q.height)return
  // Repeat the service cluster on broad lots to allow finite ranges to cover distant homes.
  const span=[52,38,Infinity,44][index%4]
  const nx=Math.max(1,Math.round(q.width/span)),ny=Math.max(1,Math.round(q.height/span))
- if(!q.required.length&&index%4!==1){
+ if(bonuses&&index%4!==1){
   let spare=Math.min(150,q.width*q.height/(nx*ny)*[.14,.19,.09][index%3])-area
   for(const {d} of extras(q,pool,sources)){
    if(d.w*d.h>spare)continue
@@ -120,7 +123,7 @@ export function proposals(q,pool,rng,options){
  const boosts=pool.filter(b=>b.attrs.Population>0||q.priorities.some(k=>gain(b.attrs,k)>0))
  let launches=0
  function make(sites,homes){
-  if(!sites.length||!homes.length)return
+  if((!sites.length&&!optionalBonuses(q))||!homes.length)return
   const data=openNetwork(q,sites,homes,options.road)
   if(!data)return
   const layout={...data,region:q.region,objective:q,coverage:options.coverage,roadCost:options.roadCost,
@@ -137,10 +140,11 @@ export function proposals(q,pool,rng,options){
  function change(layout){
   const sites=[],homes=[]
   for(const o of layout.items)(o.id===q.home?homes:sites).push(o)
+  if(!sites.length)return fresh()
   const op=rng()
   if(op<.52){
    const idx=int(sites.length),old=sites[idx]
-   const automatic=!q.required.length&&boosts.length
+   const automatic=mayAdd(q)&&boosts.length
    const insert=(automatic&&op<.12)||(op>.47&&q.width*q.height>1200)
    const remove=op>.43&&op<=.47&&sites.length>1&&
     (!q.required.includes(old.id)||sites.filter(s=>s.id===old.id).length>1)
@@ -149,6 +153,7 @@ export function proposals(q,pool,rng,options){
     const optional=extras(q,pool,sites)
     d=optional.length&&rng()<.82?optional[Math.floor(rng()**2*optional.length)].d:pick(boosts).d
    }
+   if(!insert&&d.id!==old.id&&q.required.includes(old.id)&&!sites.some(s=>s!==old&&s.id===old.id))return
    if(!insert)sites.splice(idx,1)
    if(!remove){
     let p

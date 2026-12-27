@@ -13,7 +13,7 @@ let checked=0,bounds=0
 for(const row of rows){
  const [region,id,level,terrain]=row,home=+id,cityLevel=+level
  const tech=terrain==='dry'?[]:[unlock],options={tech,terrain,seed:117}
- const q={region,home,cityLevel,width:36,height:28}
+ const q={safetyScope:'home',region,home,cityLevel,width:36,height:28}
  const r=optimizeFrontier(B,q,options)
  if(row[6].startsWith('guard-bound-')){
   for(const result of [r,optimizeFrontier(B,{...q,...testLot(B,region,home,tech)},options)]){

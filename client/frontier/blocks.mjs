@@ -41,13 +41,13 @@ export function makeBlocks(q,pool,base,land){
    if(!extra)break
    list.push(extra);include(extra)
   }
-  if(!q.required.length){
+  if(!q.required.length||q.allowOptional){
    const metric=index%2?'Money':'Population'
    const value=b=>b.attrs[metric]/(b.d.w*b.d.h)
    const choices=[...types.values()].filter(b=>value(b)>0).sort((a,b)=>value(b)-value(a))
    let added=0
    for(const b of choices){
-    if(b.ids.every(id=>used.has(id))||safe.some(k=>total[k]+b.attrs[k]<=0))continue
+    if(b.ids.every(id=>used.has(id))||q.safetyScope==='home'&&safe.some(k=>total[k]+b.attrs[k]<=0))continue
     list.push(b);include(b)
     if(++added>=2+index%4)break
    }

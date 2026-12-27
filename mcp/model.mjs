@@ -4,8 +4,8 @@ import data from '../client/data.json' with {type:'json'}
 import {traceRoute, xy, sample} from '../client/engine.mjs'
 import {albionSample, readTerrain, upgrade, unlock} from '../client/drainage.mjs'
 
-import {maxSide} from '../client/search/objective.mjs'
-import {cityStatus} from '../client/search/city.mjs'
+import {compactResult} from '../client/search/finish.mjs'
+import {maxSide,objective as checkObjective} from '../client/search/objective.mjs'
 import {optimizeFrontier,runFrontier} from '../client/frontier/solver.mjs'
 import {optimizeResearch,runResearch} from '../client/research/solver.mjs'
 import {metrics,guards,score,optimize,runSearch} from '../client/optimizer.mjs'
@@ -23,8 +23,13 @@ export const settings=z.strictObject({
   cityLevel:z.int().min(0).max(40).default(0).describe('Island city status, fixed for this lot. 0 disables, Roman 1–40, Celtic 1–25, Egyptian 1–35.'),
   romanisation:z.enum(['Roman','Mixed','Regional']).optional().describe('Defaults to Roman in Latium, Mixed elsewhere.'),
   cityImpact:z.union([z.literal(70),z.literal(100),z.literal(125),z.literal(150)]).default(100).describe('City penalties as a percentage. Easy 70, Normal 100, Advanced 125, Hard 150.'),
+  safetyScope:z.enum(['district','home']).default('district').describe('Positive totals for each enabled guard across the lot. Use home only to replay historical per-residence tests.'),
   tolerance:z.number().min(0).max(100).default(10),populationFirst:z.boolean().default(true),
   required:z.array(z.int().positive()).max(352).default([]),
+  excluded:z.array(z.int().positive()).max(352).default([]).describe('Forbidden facility IDs, including safety support. Disjoint from required.'),
+  excludeNegative:z.boolean().default(false).describe('Skip penalty-only facilities for this residence and technology set, except explicit requirements.'),
+  allowOptional:z.boolean().default(false).describe('Allow the solver to add beneficial optional types alongside required facilities.'),
+  requireBoosts:z.boolean().default(true).describe('Without required types, require every priority boost for coverage. False keeps bonuses in scoring only.'),
   priorities:z.array(z.enum(metrics)).min(1).max(7).default(metrics.slice(0,4)),
   allowNegative:z.array(z.enum(guards)).max(3).default([])
 })
@@ -43,7 +48,7 @@ export const sampleFor=region=>region==='Celtic'?albionSample():sample(buildings
 
 function normalize(raw){
   const plan=layout.parse(raw)
-  if(plan.objective)cityStatus(plan.objective)
+  if(plan.objective)checkObjective(plan.objective,buildings)
   const {region,tech,roads,items}=plan
   if(new Set(tech).size!==tech.length)throw Error('Duplicate technology')
   if(tech.includes(upgrade)&&!tech.includes(unlock))throw Error('Raising Sluices requires Marsh Drainage')
@@ -152,7 +157,8 @@ export function evaluate(raw,required,detail=false,paths=false){
     ...(detail?{perHome}:{})}
 }
 
-export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,seed,minPopulation,terrain},signal){
+export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,seed,minPopulation,terrain,compactRoads=false},signal){
+  const finish=r=>compactResult(r,buildings,{strategy,compactRoads,minPopulation})
   const q=settings.parse(objective)
   const base=normalize({region:q.region,items:[],tech,coverage,roadCost})
   const options={road:road??'Paved Road',tech:base.tech,coverage:base.coverage,roadCost:base.roadCost,
@@ -161,7 +167,7 @@ export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,ex
     const frontier={...options,seed,minPopulation,terrain}
     // The editor retains every layout. Send a compact frontier and just the
     // selected layout over stdio so the response stays within the output cap.
-    const compact=({alternatives,...result})=>result
+    const compact=r=>{const {alternatives,...result}=finish(r);return result}
     return signal?runFrontier(buildings,q,frontier,()=>{},signal).then(compact)
       :compact(optimizeFrontier(buildings,q,frontier))
   }
@@ -169,9 +175,9 @@ export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,ex
   if(minPopulation!==undefined)throw Error('minPopulation requires frontier')
   if(strategy==='research'){
     const research={...options,seed}
-    return signal?runResearch(buildings,q,research,()=>{},signal):optimizeResearch(buildings,q,research)
+    return signal?runResearch(buildings,q,research,()=>{},signal).then(finish):finish(optimizeResearch(buildings,q,research))
   }
   if(seed!==undefined)throw Error('seed is only supported with research or frontier')
-  if(signal)return runSearch(buildings,q,options,()=>{},signal)
-  return optimize(buildings,q,options)
+  if(signal)return runSearch(buildings,q,options,()=>{},signal).then(finish)
+  return finish(optimize(buildings,q,options))
 }

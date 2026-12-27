@@ -4,6 +4,7 @@ import {annealIterator} from './vendor/anneal-iterator.js'
 import {geometricCooling} from './vendor/cooling.js'
 import {objective,rank,better} from '../search/objective.mjs'
 import {fits,withinLimits} from '../search/constraints.mjs'
+import {optionalBonuses} from '../search/selection.mjs'
 import {eligible} from '../search/effects.mjs'
 import {evaluateTrial,score} from '../search/evaluation.mjs'
 import {proposals} from './proposals.mjs'
@@ -17,10 +18,10 @@ export function createResearch(B,raw,options={},clock=()=>performance.now()){
  if(!Number.isInteger(budgetSeconds)||budgetSeconds<0||budgetSeconds>300||
   !Number.isInteger(extraTrials)||extraTrials<0||extraTrials>10000||budgetSeconds&&extraTrials||
   !Number.isInteger(seed)||seed<1||seed>2147483646)throw Error('Invalid search budget')
- const catalog=eligible(B,q.region,q.home,tech)
+ const catalog=eligible(B,q.region,q.home,tech,q)
  if(q.required.some(id=>!catalog.some(b=>b.d.id===id)))throw Error('Invalid building selection')
  const pool=catalog.filter(b=>fits(b.d,q))
- const impossible=!pool.length||q.required.some(id=>!pool.some(b=>b.d.id===id))||
+ const impossible=(!pool.length&&!optionalBonuses(q))||q.required.some(id=>!pool.some(b=>b.d.id===id))||
   q.required.reduce((n,id)=>n+B[id].w*B[id].h,10)>q.width*q.height
  // Private Park-Miller stream. Never change Math.random or reuse another run's state.
  let state=seed

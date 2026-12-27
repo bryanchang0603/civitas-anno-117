@@ -2,6 +2,7 @@
 import {xy} from '../engine.mjs'
 import {initMarsh} from '../drainage.mjs'
 import {residenceBase} from './city.mjs'
+import {tryBonuses,partialStart} from './selection.mjs'
 import {guards} from './objective.mjs'
 import {add,empty,gain} from './effects.mjs'
 
@@ -24,13 +25,13 @@ function choose(q,pool,trial,random){
   const n=Math.min(4,options.length)
   if(n)include(options[random?Math.floor(random()**2*n):index%n].b)
  }
- if(!q.required.length){
+ if(tryBonuses(q,trial)){
   const n=q.priorities.length
   for(let i=0;i<n;i++)pick(a=>gain(a,q.priorities[i]),(trial+i*3)%5)
   // Also test a mix that can add population while meeting the chosen goals.
   if(trial%3===2&&!q.priorities.includes('Labor'))pick(a=>a.Population,trial%3)
  }
- const needed=guards.filter(k=>!q.allowNegative.includes(k))
+ const needed=guards.filter(k=>!q.allowNegative.includes(k)&&(!partialStart(q,trial)||!(residenceBase(q)[k]>0)))
  for(let i=0;i<pool.length&&needed.some(k=>base[k]<=0);i++){
   const count=chosen.length
   pick(a=>needed.reduce((sum,k)=>sum+Math.min(Math.max(0,1-base[k]),a[k]),0),i===0&&trial%3===1?1:0)
@@ -148,6 +149,7 @@ export function neighbor(plan,q,pool,random,lockRoster=false){
  const pick=a=>a[Math.floor(random()*a.length)]
  const sources=plan.items.filter(o=>o.id!==q.home)
  const homes=plan.items.filter(o=>o.id===q.home)
+ if(!sources.length)return
  const original=pick(sources)
  const ops=random()
  const automatic=!lockRoster&&!q.required.length

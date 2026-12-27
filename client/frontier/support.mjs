@@ -17,7 +17,7 @@ export function supportRoster(q,pool,tech){
   // Equivalents such as the two provincial copies of a shrine do not stack.
   const effects=spec(d,tech).fx.filter(e=>e.targets.includes(q.home)&&!used.has(e.id))
   const amounts=k=>effects.reduce((n,e)=>n+(e.attrs[k]||0),0)
-  const flags=q.required.length?0:Number(effects.some(e=>e.attrs.Money>0))+2*Number(effects.some(e=>e.attrs.Population>0))
+  const flags=q.required.length||q.requireBoosts===false?0:Number(effects.some(e=>e.attrs.Money>0))+2*Number(effects.some(e=>e.attrs.Population>0))
   const changes=safe.map(amounts)
   const mandatory=q.required.includes(d.id)
   if(!mandatory&&!flags&&!changes.some(n=>n>0))continue
@@ -26,7 +26,7 @@ export function supportRoster(q,pool,tech){
   for(const f of effects)used.add(f.id)
   choices.push({id:d.id,cost:d.w*d.h,changes,flags,mandatory})
  }
- const cap=q.width*q.height-10,goal=q.required.length?0:3
+ const cap=q.width*q.height-10,goal=q.required.length||q.requireBoosts===false?0:3
  const need=safe.map(k=>Math.floor(-(base[k]||0))+1)
  const remaining=need.map((_,i)=>choices.reduce((n,b)=>n+Math.max(0,b.changes[i]),0))
  const debt=need.map((_,i)=>choices.reduce((n,b)=>n-Math.min(0,b.changes[i]),0))

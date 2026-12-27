@@ -2,6 +2,7 @@
 // and private randomness. Neither standalone optimizer is invoked or modified.
 import {objective} from '../search/objective.mjs'
 import {guardBound} from '../search/guard-bound.mjs'
+import {optionalBonuses} from '../search/selection.mjs'
 import {eligible} from '../search/effects.mjs'
 import {fits,withinLimits} from '../search/constraints.mjs'
 import {evaluateTrial,score} from '../search/evaluation.mjs'
@@ -30,21 +31,23 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
  const base={road,tech,coverage,roadCost,name}
  const land=makeTerrain(q,terrain,tech,road)
  const screen=makeScreen(B,q,base,land)
- const catalog=eligible(B,q.region,q.home,tech)
+ const catalog=eligible(B,q.region,q.home,tech,q)
  if(q.required.some(id=>!catalog.some(b=>b.d.id===id)))throw Error('Invalid building selection')
  const pool=catalog.filter(b=>fits(b.d,q))
  // Both constructors read range as a preference. Give every building the same
  // prior. Distances and effects always use the untouched catalog B.
  const neutral=pool.map(b=>({...b,d:{...b.d,range:0}}))
  const bound=guardBound(q,pool,tech,coverage)
- const impossible=!!bound||!pool.length||q.required.some(id=>!pool.some(b=>b.d.id===id))||
+ const impossible=!!bound||(!pool.length&&!optionalBonuses(q))||q.required.some(id=>!pool.some(b=>b.d.id===id))||
   q.required.reduce((n,id)=>n+B[id].w*B[id].h,10)>q.width*q.height
  let state=seed
  const rng=()=>((state=state*48271%2147483647)-1)/2147483646
  const population={...q,priorities:['Labor','Money']}
  const flex=[q,population].map(goals=>proposals(goals,neutral,rng,base))
  const front=new Frontier()
- const operators=wheel(['insert','exchange','district','repack','reroute','gridEdit','freeEdit'],rng,options.adaptive!==false)
+ const names=['insert','exchange','district','repack','reroute','gridEdit','freeEdit']
+ if(q.allowOptional||optionalBonuses(q))names.push('omit')
+ const operators=wheel(names,rng,options.adaptive!==false)
  // A search tuning threshold, independent of the game's placement rules.
  const area=q.width*q.height
  const blocks=area>1200&&options.blocks!==false?makeBlocks(q,pool,base,land):null

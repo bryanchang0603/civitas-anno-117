@@ -9,7 +9,7 @@ import {empty,add} from '../search/effects.mjs'
 // here. Every rebuilt proposal is subsequently rescored with its new geometry.
 export function margins(analysis,q){
  const baseline=residenceBase(q)
- const byHome=new Map()
+ const byHome=new Map(),balances=empty(),losses=new Map()
  const bySite=new Map(analysis.sources.map(s=>[s.o,{people:0,income:0,unsafe:0,homes:0}]))
  const parts={goods:empty(),services:empty(),production:empty()}
  for(const home of analysis.houses){
@@ -28,6 +28,7 @@ export function margins(analysis,q){
     add(s.d.group==='Services'?parts.services:parts.production,f.attrs)
    }
   }
+  add(balances,total)
   byHome.set(home,{total,seen:new Set(providers.keys()),edges:analysis.adjacent.get(home)})
   const lost=new Map()
   for(const {site,attrs,shared} of providers.values())if(!shared){
@@ -39,15 +40,23 @@ export function margins(analysis,q){
    m.homes++
    m.income+=attrs.Money
    m.people+=Math.max(0,total.Population)-Math.max(0,total.Population-attrs.Population)
-   if(guards.some(k=>!q.allowNegative.includes(k)&&total[k]-attrs[k]<=1e-8))m.unsafe++
+   if(q.safetyScope==='home'){
+    if(guards.some(k=>!q.allowNegative.includes(k)&&total[k]-attrs[k]<=1e-8))m.unsafe++
+   }else{
+    if(!losses.has(site))losses.set(site,empty())
+    add(losses.get(site),attrs)
+   }
   }
+ }
+ for(const [site,loss] of losses){
+  bySite.get(site).unsafe=Number(guards.some(k=>!q.allowNegative.includes(k)&&balances[k]-loss[k]<=1e-8))
  }
  return {parts,bySite,byHome}
 }
 
 // Delta on the connected incumbent street graph. Connected production radii
 // agree with ordinary radii here because every entrance shares this component.
-// Exclude any home displaced by the new footprint or made unsafe by its debuffs.
+// Track the changed balances after displaced homes and incoming effects.
 // The final trial also checks coverage tolerance and newly packed residences.
 export function insertionGain({layout,byHome},site,d,metric,net){
  const {objective:q,tech,coverage,roadCost,roads}=layout
@@ -57,10 +66,12 @@ export function insertionGain({layout,byHome},site,d,metric,net){
    reaches:(h,edges)=>paths?edges.some(k=>paths.has(k)):distance(site,h)<=layer.r+1e-6}
  })
  let change=0
+ const balances=q.safetyScope==='home'?null:empty()
  for(const [h,{total,seen,edges}] of byHome){
   if(h.x<site.x+site.w&&site.x<h.x+h.w&&h.y<site.y+site.h&&site.y<h.y+h.h){
    change-=total[metric];continue
   }
+  if(balances)add(balances,total)
   let delta,applied
   const adj=net?net.entrances(h):edges
   for(const {fx,reaches} of effects){
@@ -71,7 +82,9 @@ export function insertionGain({layout,byHome},site,d,metric,net){
     add(delta??=empty(),f.attrs)
    }
   }
-  if(delta)change+=guards.some(k=>!q.allowNegative.includes(k)&&total[k]+delta[k]<=1e-8)?-total[metric]:delta[metric]
+  if(delta&&balances)add(balances,delta)
+  if(delta)change+=!balances&&guards.some(k=>!q.allowNegative.includes(k)&&total[k]+delta[k]<=1e-8)?-total[metric]:delta[metric]
  }
+ if(balances&&change>0&&guards.some(k=>!q.allowNegative.includes(k)&&balances[k]<=1e-8))return 0
  return change
 }

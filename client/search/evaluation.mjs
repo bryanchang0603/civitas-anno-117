@@ -4,7 +4,7 @@ import {profiles} from '../profiles.mjs'
 import {xy} from '../engine.mjs'
 import {district} from '../infrastructure.mjs'
 import {objective,guards} from './objective.mjs'
-import {householdChecks,withinTolerance,lotChecks,retain} from './constraints.mjs'
+import {activeGuards,householdChecks,withinTolerance,lotChecks,retain} from './constraints.mjs'
 
 import {empty,add,gain} from './effects.mjs'
 
@@ -41,9 +41,13 @@ function summarize(rows,q){
  }
  if(q.cityLevel)roundCity(totals)
  totals.Labor=Math.round(people*profiles[q.home].labor*100)/100
+ const failedGuards=activeGuards(q).filter(k=>q.safetyScope==='home'?violations[k]>0:totals[k]<=0)
+ // Keep the historical count of affected homes for diagnostics. A low local
+ // score alone never invalidates a district with positive balances.
+ if(q.safetyScope!=='home'&&failedGuards.length)unsafe=rows.filter(r=>!r.safe||failedGuards.some(k=>r.attrs[k]<=0)).length
  const missed=people-covered
  return {...(q.cityLevel?{city:cityStatus(q)}:{}),homes:rows.length,coveredHomes,people,covered,missed,missedPercent:people?100*missed/people:100,
-  minimum,violations,unsafe,totals,passes:!unsafe&&withinTolerance(covered,people,q)}
+  minimum,violations,unsafe,failedGuards,totals,passes:!unsafe&&!failedGuards.length&&withinTolerance(covered,people,q)}
 }
 export function score(plan,B,raw,analysis=district(plan,B)){
  const q=objective(raw,B)

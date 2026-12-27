@@ -24,7 +24,7 @@ export function createSearch(B,raw,options={},clock=()=>performance.now()){
  if(!Number.isInteger(budgetSeconds)||budgetSeconds<0||budgetSeconds>300||
     !Number.isInteger(extraTrials)||extraTrials<0||extraTrials>10000||
     (budgetSeconds&&extraTrials)||!['refine','templates','moveOnly'].includes(strategy))throw Error('Invalid search budget')
- const pool=eligible(B,q.region,q.home,base.tech)
+ const pool=eligible(B,q.region,q.home,base.tech,q)
  const available=new Set(pool.map(b=>b.d.id))
  if(q.required.some(id=>!available.has(id)))throw Error('Invalid building selection')
  const choices=pool.filter(({d})=>fits(d,q))

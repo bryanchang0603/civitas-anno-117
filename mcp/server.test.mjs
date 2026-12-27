@@ -29,6 +29,12 @@ test('stdio handshake, discovery, all seven tools, and recovery after rejected i
  assert.deepEqual((await call('analyze_layout',{layout:opt.layout})).objectiveScore,opt.stats)
  assert.ok((await call('validate_layout',{layout:opt.layout})).checks.passed)
  const objective={region:'Roman',home:3087,width:24,height:20}
+ const picked=await call('optimize_layout',{objective:{...objective,home:3141,required:[3527],excluded:[3174],
+  allowOptional:true,excludeNegative:true,requireBoosts:false},tech:['Market Forces'],compactRoads:true})
+ assert.ok(picked.stats.passes&&picked.space.after<=picked.space.before)
+ assert.deepEqual(picked.layout.tech,['Market Forces'])
+ assert.ok(picked.layout.items.some(o=>o.id===3527)&&picked.layout.items.every(o=>o.id!==3174))
+ assert.deepEqual((await call('analyze_layout',{layout:picked.layout})).objectiveScore,picked.stats)
  const extra=await call('optimize_layout',{objective,extraTrials:8,strategy:'moveOnly'})
  assert.equal(extra.search.attempts,extra.search.baselineAttempts+8)
  assert.equal(extra.search.baselineSources,extra.search.bestSources)

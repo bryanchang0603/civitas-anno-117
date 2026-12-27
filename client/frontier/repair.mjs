@@ -30,7 +30,7 @@ export function makeRepairs(q,pool,rng,road,useMargins=true,screen){
  const inside=o=>o.x>=0&&o.y>=0&&o.x+o.w<=w&&o.y+o.h<=h
  const candidates={}
  for(const metric of ['Population','Money']){
-  candidates[metric]=pool.filter(b=>b.attrs[metric]>0&&(!q.required.length||q.required.includes(b.d.id)))
+  candidates[metric]=pool.filter(b=>b.attrs[metric]>0&&(!q.required.length||q.allowOptional||q.required.includes(b.d.id)))
    .sort((a,b)=>b.attrs[metric]/(b.d.w*b.d.h)-a.attrs[metric]/(a.d.w*a.d.h))
  }
  function choose(sites,metric){
@@ -105,6 +105,13 @@ export function makeRepairs(q,pool,rng,road,useMargins=true,screen){
   const weak=sites.slice()
   if(useMargins)weak.sort((a,b)=>loss.get(a).unsafe-loss.get(b).unsafe||
    loss.get(a)[axis]/(a.w*a.h)-loss.get(b)[axis]/(b.w*b.h))
+  // A dedicated omission move trades a facility for buildable space. Only
+  // a full, feasible improvement can replace an incumbent on the frontier.
+  if(kind==='omit'){
+   const drop=weak.find(o=>!q.required.includes(o.id)||sites.some(s=>s!==o&&s.id===o.id))
+   return drop&&fill(layout,sites.filter(o=>o!==drop),homes)
+  }
+  if(!sites.length&&kind!=='insert')return
   const victim=useMargins?weak[Math.floor(rng()**2*weak.length)]:pick(weak)
   const uncovered=parent.uncovered
   const center=uncovered.length&&rng()<.6?pick(uncovered):pick(homes)

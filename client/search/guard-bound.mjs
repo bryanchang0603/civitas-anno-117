@@ -2,7 +2,7 @@ import {layers} from '../engine.mjs'
 import {guards} from './objective.mjs'
 import {residenceBase} from './city.mjs'
 
-// A necessary condition at ONE home, independent of lot geometry. Give the
+// Optimistically upper-bound each home and thus the district average. Give the
 // home every helpful effect layer for free. Two effects on that same layer
 // reach it together, so their bonuses and penalties must be added together.
 // Repeated IDs are treated more generously: grant their best contribution
@@ -36,9 +36,11 @@ export function guardBound(q,pool,tech=[],coverage='radius'){
   }
   for(const n of shared.values())available+=n
   if(!integral)continue
-  // Strictly positive guards with integral additions need the next integer
-  // above each deficit. Fractional city penalties are already in the base.
-  const needed=attrs.reduce((n,k)=>n+Math.floor(-(base[k]||0))+1,0)
+  // Each district sum must be positive. The average of integral bonuses
+  // can be fractional, so round once after combining the deficits. Rounding
+  // each separately would reject households that offset one another.
+  const needed=q.safetyScope==='home'?attrs.reduce((n,k)=>n+Math.floor(-(base[k]||0))+1,0):
+   Math.floor(-attrs.reduce((n,k)=>n+(base[k]||0),0)+1e-8)+1
   if(available<needed)return {attributes:attrs,needed,available}
  }
  return null

@@ -95,7 +95,7 @@ test('block starts, cached drainage and strip packing respect the full spatial m
 })
 
 test('large-lot packing can improve both endpoints without increasing the budget',()=>{
- const q={...roman,cityLevel:18}
+ const q={...roman,cityLevel:18,safetyScope:'home'}
  const reference=optimizeFrontier(B,q,{blocks:false})
  assert.equal(reference.points.at(-1).population,81)
  const quick=optimizeFrontier(B,q)

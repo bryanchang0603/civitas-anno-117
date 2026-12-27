@@ -762,7 +762,7 @@ function guide(){
 }
 $('#help').onclick=guide;$('#tech').onclick=()=>technologies()
 function opt(id,i,name,note=''){return '<button class="option" id="'+id+'">'+icon(i)+'<div>'+name+(note?'<small>'+note+'</small>':'')+'</div></button>'}
-$('#openGoals').onclick=()=>openObjectives({plan:p,B,regions,source,loadPlan,esc,selectedHome:B[selected?.id]?.resident?selected.id:null})
+$('#openGoals').onclick=()=>openObjectives({plan:p,B,T,regions,source,loadPlan,esc,selectedHome:B[selected?.id]?.resident?selected.id:null})
 function loadPlan(plan){
  compare=[];checkpoint();p=plan;road=(plan.objective&&Object.values(plan.roads)[0])||'Paved Road';reset();$('#search').value='';view=p.items.find(o=>B[o.id].group==='Production')?.id||0;fit();refresh(true);modal.close();hidePanels()
 }

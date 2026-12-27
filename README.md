@@ -19,7 +19,13 @@ npm start
 
 **Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. The coverage inspector lists individual effects. The optimizer also estimates totals under the assumptions below. Verify patch-specific behavior in game.
 
-**Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–138 tiles per side. Select required building types or leave the list empty for automatic selection. The default allows 10% of residents to miss one or more requirements. Health, fire safety and happiness must each exceed zero at every home unless you allow a specific exception. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+**Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–138 tiles per side. Each building can be **Auto**, **Required** or **Excluded**. The default allows 10% of residents to miss one or more required types. Health, fire safety and happiness must each have a positive district total unless you allow a specific exception. A negative home can be offset by other homes. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+
+**Choose what to build.** The list groups buildings by need and separates raw materials, final products and services. On a fresh plan the solver may skip bonuses when space is better used for housing. Check **Require a boost to every priority** to enforce coverage with no required buildings. With a required list, **Allow other beneficial buildings** lets the solver add optional facilities. Exclusions apply even to safety support.
+
+**Test technology.** In **Optimize**, open **Technology** to preview research without editing your map. The building list updates its ranges and effects for the selected class. The penalty filter hides only buildings with a negative effect and no positive effect. Use the **Excluded** filter to inspect them. A required building overrides the automatic filter. Applying a layout saves its research.
+
+**Reclaim space.** The web planner removes redundant road tiles and tests fully covered homes in available gaps after each completed search. Turn this off for raw comparisons. Locked roads and early stops skip the extra step. To improve an imported optimized district while keeping all existing buildings, use **Reclaim roads in current layout**. This action uses the saved objective and research. Review the before and after road counts, then apply or close the preview.
 
 **Choose an optimizer.** In Optimize, **Original · Independent** is the default. **Research · Flexible roads** places buildings before deriving a connected road network from the empty tiles. It uses simulated annealing, then removes roads while preserving access and effect distances. Its preview compares road tiles before and after pruning the same layout. The two searches never exchange layouts, random state or best scores. Read the [method and limitations](docs/RESEARCH.md) and [paired results](benchmarks/README.md#independent-solvers).
 
@@ -29,7 +35,7 @@ npm start
 
 **Choose a search budget.** A quick run tries 18–64 templates in Original or up to 64 proposals in Research or Pareto. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. Both methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
 
-**Interpret the estimate.** The search builds a new district on solid land by default, with roads and automatic support buildings. It assumes regular goods are supplied, reuses active technology in the same province and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
+**Interpret the estimate.** The search builds a new district on solid land by default, with roads and automatic support buildings. It assumes regular goods are supplied, starts with the current province’s technology and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
 
 **Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
 
@@ -56,7 +62,13 @@ npm start
 
 **理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
 
-**优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 138 格的矩形地块。可指定必选建筑，留空时自动筛选。默认允许最多 10% 的人口缺少一项或多项覆盖。每座住所的健康度、消防安全和幸福度均须大于零，可单独允许某项为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+**优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 138 格的矩形地块。每种建筑可选“自动”“必建”或“排除”。有必建类型时，默认允许最多 10% 的人口缺少一项或多项覆盖。健康度、消防安全和幸福度分别按整个地块求和，每项合计须大于零。单座住所的负值可由其他住所抵消，也可单独允许某项合计为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+
+**选择建筑。** 建筑按需求分类，区分原材料、最终产品与公共服务。新布局默认允许优化器放弃部分加成，为住宅腾出空间。没有必建建筑时，可勾选“要求每个优先属性都获得加成”。指定必建建筑后，可勾选“允许增建其他有益建筑”。手动排除的建筑也不能用于满足安全条件。
+
+**选择研究。** 在“优化”中打开“研究”，切换科技即可查看所选阶层的建筑效果和范围变化。默认仅排除有负面效果、完全没有正面效果的建筑，可在“排除”筛选中查看。明确设为必建的建筑优先于自动筛选。只有应用布局才会保存所选研究。
+
+**精简道路。** 网页版默认在搜索完成后移除多余道路，在空地尝试补建满足覆盖要求的住宅。可以关闭该选项以比较原始结果，锁定路网或提前停止时也会跳过。导入带优化目标的布局后，选择“精简当前布局的道路”即可保留所有原建筑，按已保存的目标和研究重新利用空地。确认预览中的道路格数和新增住宅数后再应用。
 
 **选择优化算法。** 打开“优化”，默认使用“原版 · 独立运行”。“研究版 · 自由路网”先放置建筑，再从空地中找出连通的候选路网。模拟退火搜索结束后，系统在保留建筑通路和效果传播距离的前提下精简道路。预览中的两项道路格数表示同一方案精简前后的变化。两种算法不会互相调用，也不会共享候选布局、随机数状态或最优结果。详见[算法与限制](docs/RESEARCH.md)及[对照测试](benchmarks/README.md#independent-solvers)。
 
@@ -66,7 +78,7 @@ npm start
 
 **设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版和帕累托前沿最多尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
 
-**估算假设。** 搜索默认在新建的陆地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，沿用同一行省的已选研究，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
+**估算假设。** 搜索默认在新建的陆地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，初始研究沿用同一行省的选择，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
 
 **开发优化器。** 完成依赖安装后，在另一个终端执行 `npm run example`。示例会启动本地模型上下文协议（MCP）服务器，使用与网页相同的计算引擎比较三个面包房位置。你可以自行生成候选布局，比较覆盖率、未满足的覆盖目标、道路连接和积水风险。[MCP 接口文档](docs/MCP.md)提供客户端配置、请求格式和规模限制。执行 `npm test` 可运行规划器和协议测试，执行 `npm run build` 可在 `dist/` 生成静态网站。
 

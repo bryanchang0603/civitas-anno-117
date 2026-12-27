@@ -112,9 +112,31 @@ Try the following arguments with the local MCP server. The example requests a Ba
 }
 ```
 
+**Facility selection and research.** The following request requires a Market, forbids a Bakery even for safety support, and allows other useful facilities. Technology names are the original catalog keys. Active research affects both candidate selection and the final house-by-house evaluation. The same controls work with all three strategies.
+
+```json
+{
+  "objective": {
+    "region": "Roman", "home": 3141, "width": 36, "height": 28,
+    "required": [3527], "excluded": [3174], "allowOptional": true,
+    "excludeNegative": true, "requireBoosts": false, "priorities": ["Money", "Labor"]
+  },
+  "tech": ["Nomadic Traders", "Market Forces"],
+  "compactRoads": true
+}
+```
+
+Set `required` to `[]` and `requireBoosts` to `false` to score bonuses without making them coverage conditions. Each operational home then counts toward population and tolerance has no effect. The final district still has to pass its safety checks. With requirements present, only the required types define coverage. Manual exclusions and requirements must be disjoint. `excludeNegative` drops a type only when at least one effect is negative and none is positive for this class and technology set. A required type overrides that filter. A positive Prestige component keeps a mixed building eligible even though Prestige is outside the ranking.
+
+For compatibility the defaults in MCP and older plans are `excluded: []`, `requireBoosts: true`, `excludeNegative: false` and `allowOptional: false`. Fresh web objectives use the three boolean values in the example. The web planner enables `compactRoads` by default. MCP defaults it to false for reproducible raw solver comparisons. Set it at the top level to run [road cleanup](FRONTIER.md#reclaiming-street-space) on the completed solutions. It skips `moveOnly` and stopped runs. `space.before`, `space.after` and `space.added` give the road counts entering and leaving cleanup and the number of homes added. Research's `potentialRoads` starts before its own first pruning step. `search.cleanupMs` is included in elapsed time and can extend the search budget.
+
+**建筑选择与研究。** 上例要求建造市场，排除面包房，允许添加其他有益建筑。研究名称使用原始目录中的英文键。优化器按所选阶层和科技判断正负效果，主动排除的建筑也不能用于安全保障。仅有负面效果的建筑默认可以通过设为必建来保留，手动排除与必建不能重复。设定 `required: []` 和 `requireBoosts: false` 时，加成只参与评分，每座能正常运作且满足安全条件的住宅均计入覆盖。旧布局和 MCP 默认保留原有覆盖规则。
+
+将顶层参数 `compactRoads` 设为 `true` 可在搜索后精简道路并补建住宅。网页版默认启用，MCP 默认关闭。锁定路网和提前停止的方案会跳过这一步。`space.before`、`space.after` 和 `space.added` 分别表示精简前后的道路格数与新增住宅数。额外处理时间计入 `search.elapsedMs`，也会单独列在 `search.cleanupMs` 中。
+
 **City status.** Set `objective.cityLevel` to 0 for no modifier (default), 1–40 in Latium, 1–25 in Albion or 1–35 in Aegyptus. `objective.cityImpact` accepts 70, 100 (default), 125 or 150 for Easy, Normal, Advanced and Hard. `objective.romanisation` accepts `Roman`, `Mixed` or `Regional`. Latium always uses Roman and the other provinces default to Mixed. These settings apply to every optimizer and are saved in the returned objective. At positive levels, `stats.city` gives the active profile, population threshold and effects per home.
 
-**Population and income.** Use `strategy: "frontier"` to compare total population against gross income. This overrides `priorities` and `populationFirst` and keeps tolerance, the safety checks and the mandatory building list. In automatic mode a covered home must receive positive building contributions to both population and income. Ordinary goods remain constant per home. Public services and production count once per distinct effect at each home.
+**Population and income.** Use `strategy: "frontier"` to compare total population against gross income. This overrides `priorities` and `populationFirst` and keeps tolerance, the safety checks and the mandatory building list. In automatic mode with `requireBoosts: true` a covered home must receive positive building contributions to both population and income. Ordinary goods remain constant per home. Public services and production count once per distinct effect at each home.
 
 ```json
 {
@@ -155,9 +177,11 @@ Only Frontier accepts `terrain` and `minPopulation`. Terrain defaults to `dry`. 
 
 **Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 138, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground by default. Original tests different street grids, building rotations, repeated blocks and sources. Research derives candidate roads after placing buildings. Fixed attempt counts are deterministic. Time limits depend on device speed. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
 
-**Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. In this automatic mode each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
+**Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. With `requireBoosts: true` each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
 
-**Ranking.** By default maximize covered population, then compare district totals for the selected priorities in order. Switch `populationFirst` to false to put the ordered priorities first. Use `Belief` for faith, `Knowledge`, `Money` for revenue, and `Labor` for gross workforce. You can also prioritize `Health`, `FireSafety` and `Happiness`. Each of these last three must be strictly positive at every home unless its key appears in `allowNegative`. For example, `["FireSafety"]` permits zero and negative fire safety while enforcing both other safeguards. A household that misses the coverage target still has to meet the safeguards.
+**Ranking.** By default maximize covered population, then compare district totals for the selected priorities in order. Switch `populationFirst` to false to put the ordered priorities first. Use `Belief` for faith, `Knowledge`, `Money` for revenue, and `Labor` for gross workforce. You can also prioritize `Health`, `FireSafety` and `Happiness`. Each of these last three must have a strictly positive district total unless its key appears in `allowNegative`. For example, `["FireSafety"]` permits zero and negative fire safety while enforcing both other safeguards. All residences contribute once to each balance, including homes outside the coverage target. Positive health cannot compensate for negative fire safety.
+
+**District totals.** `objective.safetyScope` defaults to `"district"` for new and previously unmarked layouts. A fire safety balance of −1, +1, +1 passes with +1. Removing the last home leaves zero and fails. This sum includes city status and the distinct effects reaching each home. Population weights apply to coverage tolerance only. The planner has no offset for buildings outside the lot. Inspect `stats.totals` and `stats.failedGuards` for the result. `minimum` and `violations` describe individual residences and can show negative values and nonzero counts in a valid layout. Explicit `"home"` reproduces the former constraint for historical benchmarks.
 
 **Rechecking.** The layout stores its objective. Use `analyze_layout` or `compare_layouts` with the generated layout to read `objectiveScore` after edits. Standard `matched` counts residences and uses the separate top-level `required` argument. In `objectiveScore`, `covered`, `missed` and `people` count estimated residents. Check `passes`, `minimum`, `violations`, `missing`, `fits` and infrastructure checks before using a result. Only compare scores that share the same objective.
 
@@ -165,8 +189,8 @@ Only Frontier accepts `terrain` and `minPopulation`. Terrain defaults to `dry`. 
 
 **地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 138 的整数，左上角为 (0, 0)。优化器默认在新建的陆地上规划。原版尝试多种路网、朝向、建筑组合及重复街区，研究版先摆放建筑，再利用剩余空地生成路网。搜索次数有限，不保留原地形，也不模拟农田、纪念建筑、神祇限制或物流，无法保证全局最优。
 
-**覆盖口径。** 所有必选建筑均须出现，住所须同时受每种必选建筑影响才算覆盖，负面影响也计入。留空时，候选范围包括当前研究下能影响该阶层的全部生产和服务建筑。自动模式要求每个已选目标在该住所获得建筑提供的正向加成。系统可自动增设辅助设施。容差按未完全覆盖的人口比例计算，同一居民即使缺少多项也只计算一次。仅返回人口及覆盖人口均大于零的方案。
+**覆盖口径。** 所有必选建筑均须出现，住所须同时受每种必选建筑影响才算覆盖，负面影响也计入。留空时，候选范围包括当前研究下能影响该阶层的全部生产和服务建筑。自动模式下，只有启用 `requireBoosts` 才要求每个已选目标在该住所获得建筑提供的正向加成。系统可自动增设辅助设施。容差按未完全覆盖的人口比例计算，同一居民即使缺少多项也只计算一次。仅返回人口及覆盖人口均大于零的方案。
 
-**排序与底线。** 默认先最大化覆盖人口，再按优先级逐项比较全区总值。将 `populationFirst` 设为 false 可优先比较属性。信仰、知识、收入和劳动力分别对应 `Belief`、`Knowledge`、`Money` 和 `Labor`。健康度、消防安全和幸福度也可参与排序。默认每户的这三项都必须大于零，例外项写入 `allowNegative`。例如 `["FireSafety"]` 只允许消防安全为零或负数。未完全覆盖的住所同样受此约束。
+**排序与底线。** 默认先最大化覆盖人口，再按优先级逐项比较全区总值。将 `populationFirst` 设为 false 可优先比较属性。信仰、知识、收入和劳动力分别对应 `Belief`、`Knowledge`、`Money` 和 `Labor`。健康度、消防安全和幸福度也可参与排序。默认分别对地块内所有住宅的这三项求和，每项合计都必须大于零，例外项写入 `allowNegative`。例如 `["FireSafety"]` 只允许消防安全为零或负数。未完全覆盖的住所也参与合计，单户可以为负数。默认 `safetyScope` 是 `"district"`，旧测试可显式使用 `"home"`。请查看 `stats.totals` 和 `stats.failedGuards`，最低单户值仅用于诊断。地块外的建筑不计入总和。
 
 **复核与估算。** 将带有目标的布局传给 `analyze_layout` 或 `compare_layouts` 可读取 `objectiveScore`。常规的 `matched` 统计住所，目标中的 `covered`、`missed` 和 `people` 统计预计人口。修改布局后请检查 `passes`、各项最低值、违规户数、缺失建筑、地块边界和基础设施。普通商品按全部供应估算，不含物品专属需求与建筑需求。建筑效果按每座住所、每个效果 GUID 只计算一次。劳动力按各阶层人口乘以对应系数计算，保留两位小数，未扣除用工。收入未扣除成本，不计顾问或供应不足的影响。

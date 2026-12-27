@@ -1,5 +1,8 @@
 # How well does the baseline work?
 
+The archived tables predate the change to positive **district totals**. They used strict per-home safety checks. To replay them use `safetyScope: "home"`, `requireBoosts: true`, `allowOptional: false`, `excludeNegative: false` and disable extra road cleanup. The fixed cases and density reference checker explicitly select that historical scope. New district-level runs measure a different feasible set.
+
+
 For the new city-level sweep, all three Albion terrains and the radius-scaled population and income experiments, see [Frontier tests](FRONTIER.md). The historical cases below keep their original dimensions for regression comparisons.
 
 The original search found a valid layout in all 20 test cases. With 128 more attempts its generator improved covered population in only two. Local edits and varied grids helped most when the planner could select buildings. These results measure the planner’s estimates under the same scoring rules. They do not establish in-game accuracy or distance to an optimum.

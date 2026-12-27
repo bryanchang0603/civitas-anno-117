@@ -9,5 +9,5 @@ export const cases=[
  [3087,32,24,'connected',{required:[3174,3187],allowNegative:['FireSafety'],tolerance:0}],
  [3087,96,96,'radius']
 ].map(([home,width,height,coverage,options={}])=>({
- objective:{region:home<6000?'Roman':home<10000?'Celtic':'Egyptian',home,width,height,...options},coverage
+ objective:{safetyScope:'home',region:home<6000?'Roman':home<10000?'Celtic':'Egyptian',home,width,height,...options},coverage
 }))
