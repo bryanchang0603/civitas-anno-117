@@ -39,9 +39,10 @@ register('validate_layout','Check province, footprints, roads, research and drai
 register('analyze_layout','Default coverage excludes flooded or roadless sources and homes. Set layout.operational=false for potential reach. Counts negative effects too. Set detail=true for source distances and unmet goals.',
   {layout,required:goals,detail:z.boolean().default(false),paths:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail||args.paths,args.paths))
 register('optimize_layout','Generate a new flat lot. home is a residence GUID. required contains mandatory building types, or [] for automatic selection. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must exceed zero per home unless in allowNegative.',{
-  budgetSeconds:z.int().min(0).max(300).default(0).describe('Total search time, checked between proposals. Zero runs the baseline only unless extraTrials is set.'),
-  extraTrials:z.int().min(0).max(10000).default(0).describe('Reproducible extra attempts after the baseline. Do not combine with a positive time budget.'),
-  strategy:z.enum(['refine','moveOnly','templates']).default('refine').describe('Refine the best and vary the grid, lock baseline roads and source types/counts, or extend the original templates.'),
+  budgetSeconds:z.int().min(0).max(300).default(0).describe('Total search time, checked between proposals. Zero runs the selected method’s quick pass plus extraTrials.'),
+  extraTrials:z.int().min(0).max(10000).default(0).describe('Reproducible extra attempts after the quick pass. Do not combine with a positive time budget.'),
+  strategy:z.enum(['refine','moveOnly','templates','research']).default('refine').describe('Independent methods. Original grid refinement, locked roads and source counts, extended templates, or research with building-first annealing and road pruning.'),
+  seed:z.int().min(1).max(2147483646).optional().describe('Research only. Private random stream, default 117.'),
   objective:settings,tech:layout.shape.tech,coverage:layout.shape.coverage,roadCost:layout.shape.roadCost,
   road:z.enum(['Dirt Road','Paved Road','Marble Road']).default('Paved Road')
 },generate)

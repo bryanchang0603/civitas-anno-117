@@ -13,6 +13,7 @@
     "test": "node --check client/app.mjs && node test.mjs && node --test mcp/*.test.mjs",
     "dev": "node scripts/serve.mjs",
     "benchmark": "node benchmarks/run.mjs",
+    "benchmark:independent": "node benchmarks/independent.mjs",
     "example": "node mcp/example.mjs"
   },
   "dependencies": {

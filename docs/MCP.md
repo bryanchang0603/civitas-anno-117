@@ -32,7 +32,7 @@ The seven tools are read-only. They accept JSON values, never file paths, and do
 | `example_layout` | `region` = `Roman` or `Celtic` | Editable example in `layout`. 可编辑的样例布局 |
 | `validate_layout` | `layout` | Rejects invalid geometry, reports flooding and channel capacity. 检查重叠、积水和水闸容量 |
 | `analyze_layout` | `layout`, optional `required`, `detail` | Coverage, road isolation and per-home gaps. 覆盖、路网及逐户缺项 |
-| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
+| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy`, `seed` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
 | `compare_layouts` | `layouts` (2–8), optional `required` | Scores in input order, with deltas from candidate 0. 按输入顺序返回各方案与首个方案的差异 |
 
 ## Example tool arguments · 调用参数示例
@@ -112,15 +112,21 @@ Try the following arguments with the local MCP server. The example requests a Ba
 }
 ```
 
-**Budget.** Without a budget the MCP server runs only the original 18–64 attempts. For a repeatable experiment add `"extraTrials": 128` at the top level alongside `objective` (0–10,000). For an interactive search set `"budgetSeconds": 5` (1–300) and allow enough client timeout for the request. Use only one positive budget at a time. The timer includes the baseline and is checked between attempts, so one attempt and final scoring may run over.
+**Budget.** Without a budget the original search makes 18–64 attempts and the research search makes 64. For a repeatable experiment add `"extraTrials": 128` at the top level alongside `objective` (0–10,000). For an interactive search set `"budgetSeconds": 5` (1–300) and allow enough client timeout for the request. Use only one positive budget at a time. The timer starts before construction and is checked between attempts. The last attempt, road pruning and final checks can extend the total runtime.
 
 **Strategy.** The default `refine` mixes local edits and fresh grids. In automatic mode local edits can add or substitute source buildings. Use `moveOnly` to lock the completed baseline’s roads and non-residential types and counts. It stops when the baseline finds no feasible layout. Use `templates` to continue the original generator as a control.
 
+**Flexible roads.** To reproduce a research run, add `"strategy": "research", "seed": 117, "extraTrials": 128` alongside `objective` in the example above. This allows up to 192 proposals and uses the same coverage settings. The research strategy accepts integer seeds from 1 through 2,147,483,646 and defaults to 117. Other strategies reject a seed. Use a fixed attempt count for replay because elapsed time varies by device.
+
+**Research results.** The [independent experiment](RESEARCH.md) skips the original baseline. Its `search` includes `seed`, `acceptedLosses`, `potentialRoads` and `retainedRoads`. The road counts refer to one layout before and after pruning and are null if no layout was found. The baseline fields are null or false, with zero baseline attempts. An unsuccessful search never invokes another solver.
+
 **Progress.** The returned `search` gives `elapsedMs`, `attempts`, evaluated `trials`, `improvements`, and the attempt number of the `lastImprovement`. Check `baselineComplete` before comparing `baselineCovered` with `bestCovered` or `baselineSources` with `bestSources`. Missing results are null. With attribute-first ranking the winning layout can cover fewer people.
 
-**搜索预算与策略。** MCP 默认仅执行 18 至 64 次基准尝试。在 `objective` 同级设置 `extraTrials`（最多 10,000 次额外尝试）可复现实验，或设置包含基准在内的 `budgetSeconds`（1 至 300 秒）。两者不能同时为正数。每次尝试之间检查时间，最终评分可能稍微超时。默认 `refine` 结合局部调整与新路网，`moveOnly` 固定基准道路和非住宅建筑种类与数量，`templates` 延续原模板生成器。查看 `search.baselineComplete` 判断基准是否完成，再比较覆盖人口和建筑数量。
+**搜索预算与策略。** 原版默认执行 18 至 64 次基准尝试，研究版默认尝试 64 次。在 `objective` 同级设置 `extraTrials`（最多 10,000 次额外尝试）可复现实验，或设置包含基准在内的 `budgetSeconds`（1 至 300 秒）。两者不能同时为正数。每次尝试之间检查时间，最终评分可能稍微超时。默认 `refine` 结合局部调整与新路网，`moveOnly` 固定基准道路和非住宅建筑种类与数量，`templates` 延续原模板生成器。查看 `search.baselineComplete` 判断基准是否完成，再比较覆盖人口和建筑数量。
 
-**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 128, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground. It tests different street grids, building rotations, repeated blocks and sources. Fixed attempt counts are deterministic. Time limits depend on device speed. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
+**自由路网。** 在上例中与 `objective` 同级加入 `"strategy": "research", "seed": 117, "extraTrials": 128`，即可独立尝试最多 192 次。仅研究版支持 `seed`，取值为 1 至 2,147,483,646 的整数，默认 117。固定尝试次数可复现实验结果，限时模式会受设备性能影响。研究版不运行原版基准，搜索失败时也不会调用原版。`search.acceptedLosses` 为接受主目标暂时下降的次数，`potentialRoads` 和 `retainedRoads` 分别记录同一方案精简前后的道路格数，未找到方案时两者均为空。
+
+**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 128, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground. Original tests different street grids, building rotations, repeated blocks and sources. Research derives candidate roads after placing buildings. Fixed attempt counts are deterministic. Time limits depend on device speed. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
 
 **Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. In this automatic mode each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
 
@@ -130,7 +136,7 @@ Try the following arguments with the local MCP server. The example requests a Ba
 
 **Assumptions.** The [residence profiles](../client/profiles.mjs) estimate the contribution of regular goods under full supply. Item-only goods and building needs are excluded from that baseline. Reached building effects are then applied once per distinct effect GUID per residence. Labor is population multiplied by the residence class workforce factor, before jobs and rounded to two decimal places. Revenue is gross. Advisor effects and incomplete delivery are not modeled. See [data provenance](../NOTICE.md) and [Ubisoft’s discussion of attributes and building buffs](https://www.anno-union.com/devblog-attributes-buff-buildings/).
 
-**地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 128 的整数，左上角为 (0, 0)。优化器在新建实地上尝试多种路网、朝向、建筑组合及重复街区。搜索次数有限，不保留原地形，也不模拟农田、纪念建筑、神祇限制或物流，无法保证全局最优。
+**地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 128 的整数，左上角为 (0, 0)。两种算法都在新建实地上规划。原版尝试多种路网、朝向、建筑组合及重复街区，研究版先摆放建筑，再利用剩余空地生成路网。搜索次数有限，不保留原地形，也不模拟农田、纪念建筑、神祇限制或物流，无法保证全局最优。
 
 **覆盖口径。** 所有必选建筑均须出现，住所须同时受每种必选建筑影响才算覆盖，负面影响也计入。留空时，候选范围包括当前研究下能影响该阶层的全部生产和服务建筑。自动模式要求每个已选目标在该住所获得建筑提供的正向加成。系统可自动增设辅助设施。容差按未完全覆盖的人口比例计算，同一居民即使缺少多项也只计算一次。仅返回人口及覆盖人口均大于零的方案。
 

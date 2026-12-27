@@ -1,4 +1,5 @@
-import {eligible,guards,metrics,objective,score,runSearch} from './optimizer.mjs'
+import {eligible,guards,metrics,objective,score} from './optimizer.mjs'
+import {solve} from './solve.mjs'
 import {profiles} from './profiles.mjs'
 import {display,level,tr} from './language.mjs'
 
@@ -37,6 +38,7 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  '<div class="goalPair">'+select('region','Province')+select('home','Residence')+'</div>'+
  '<div class="goalTriple">'+number('width','Width',q.width)+number('height','Height',q.height)+number('tolerance','Uncovered %',q.tolerance,0,100)+'</div>'+
  '<div class="goalPair">'+select('road','Road type')+select('coverage','Coverage model')+'</div>'+
+ '<div class="methodLine">'+select('engine','Optimizer')+'<p id="methodHelp"></p></div>'+
  '<div class="budgetLine"><label for="goalBudget">'+tr('Search budget')+'</label><select id="goalBudget" name="budget"></select></div>'+
  '<label class="goalFirst lockRoster"><input type="checkbox" name="lockRoster">'+tr('Keep baseline roads and source buildings. Only move buildings and repack homes.')+'</label>'+
  '<h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div>'+
@@ -54,8 +56,19 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
  const presets=[0,1,5,10,30,60,120,300]
  options(fields.namedItem('budget'),presets.map(n=>[n,n?seconds(n):tr('Quick baseline')]),presets.includes(budget)?budget:5)
  const budgetControl=fields.namedItem('budget'),lock=fields.namedItem('lockRoster')
- budgetControl.onchange=()=>{lock.disabled=budgetControl.value==='0';if(lock.disabled)lock.checked=false}
- budgetControl.onchange()
+ const engine=fields.namedItem('engine')
+ const originalLabel=tr('Original · Independent'),researchLabel=tr('Research · Flexible roads')
+ let method='original'
+ try{if(localStorage.getItem('civitas.search.method')==='research')method='research'}catch{}
+ options(engine,[['original',originalLabel],['research',researchLabel]],method)
+ engine.onchange=budgetControl.onchange=()=>{
+  const research=engine.value==='research'
+  el('#methodHelp').textContent=research?tr('Simulated annealing places buildings, then removes unused road tiles.'):tr('The original search runs independently using street grids.')
+  lock.closest('label').hidden=research
+  lock.disabled=research||budgetControl.value==='0'
+  budgetControl.options[0].textContent=research?tr('64 attempts'):tr('Quick baseline')
+ }
+ engine.onchange()
  options(region,Object.entries(regions),q.region)
  options(fields.namedItem('coverage'),[['radius',tr('Game effect scopes')],['road',tr('Road distance')],['connected',tr('Connected radius')]],plan.coverage)
  function priorities(){
@@ -111,7 +124,10 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   const {layout,stats:s,search}=result
   const compare=search.baselineCovered===null?'':'<div class="spread"><span>'+tr('Baseline coverage')+'</span><b>'+search.baselineCovered+'</b></div>'
   const change=search.baselineSources===null?'':'<div class="spread"><span>'+tr('Sources before / after')+'</span><b>'+search.baselineSources+' / '+search.bestSources+'</b></div>'
-  const report='<div class="searchReport">'+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
+  const research=search.strategy==='research'
+  const identity='<b>'+(research?researchLabel:originalLabel)+'</b>'
+  const trim=research?'<div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+search.potentialRoads+' / '+search.retainedRoads+'</b></div>':''
+  const report='<div class="searchReport">'+identity+trim+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
   const keys=layout.objective.priorities
   const counts=new Map()
   for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
@@ -135,8 +151,8 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   const settings={populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+data.get('tolerance'),
    required:[...selected],allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
   budget=Number(data.get('budget'))
-  try{localStorage.setItem(storageKey,String(budget))}catch{}
-  const opts={budgetSeconds:budget,strategy:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  try{localStorage.setItem(storageKey,String(budget));localStorage.setItem('civitas.search.method',engine.value)}catch{}
+  const opts={budgetSeconds:budget,strategy:engine.value==='research'?'research':data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
   const task=controller=new AbortController()
   const panel=el('.goalBody')
   panel.inert=true
@@ -174,7 +190,7 @@ export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}
   async function fallback(){
    if(task!==controller||!dialog.open)return
    worker?.terminate();worker=null
-   try{finish(await runSearch(B,settings,opts,update,task.signal))}catch{fail()}
+   try{finish(await solve(B,settings,opts,update,task.signal))}catch{fail()}
   }
   try{
    worker=new Worker(new URL('./optimizer-worker.mjs',import.meta.url),{type:'module'})
