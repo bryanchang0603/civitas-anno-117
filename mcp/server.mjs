@@ -34,15 +34,16 @@ register('list_research','List research keys and affected building IDs for layou
 register('example_layout','Return a ready-to-edit example as a layout object.',{
   region:z.enum(['Roman','Celtic']).default('Roman')
 },({region})=>({layout:sampleFor(region)}))
-register('validate_layout','Check province, footprints, roads, research and drainage. Flood risks are warnings.',{layout},
+register('validate_layout','Check province, footprints, roads, research and drainage. Check checks.passed separately from validGeometry.',{layout},
   args=>validate(args.layout))
-register('analyze_layout','Evaluate potential coverage. Counts negative effects too. Set detail=true for source distances and unmet goals.',
-  {layout,required:goals,detail:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail))
+register('analyze_layout','Default coverage excludes flooded or roadless sources and homes. Set layout.operational=false for potential reach. Counts negative effects too. Set detail=true for source distances and unmet goals.',
+  {layout,required:goals,detail:z.boolean().default(false),paths:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail||args.paths,args.paths))
 register('compare_layouts','Evaluate 2–8 alternative layouts against one objective. Returns scores and deltas from the first in input order.',
   {layouts:z.array(layout).min(2).max(8),required:goals},({layouts,required})=>{
     const results=layouts.map(p=>evaluate(p,required))
     return {candidates:results.map((r,index)=>({index,homes:r.homes,matched:r.matched,dryMatched:r.dryMatched,
       fraction:r.fraction,deltaMatched:r.matched-results[0].matched,deltaFraction:r.fraction-results[0].fraction,
-      isolated:r.isolatedItems.length,flooded:r.floodedItems.length}))}
+      checks:r.checks,operationalMatched:r.operationalMatched,deltaOperational:r.operationalMatched-results[0].operationalMatched,
+      operational:r.operational,roadCost:r.roadCost,isolated:r.isolatedItems.length,flooded:r.floodedItems.length}))}
   })
 await server.connect(new StdioServerTransport())

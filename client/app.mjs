@@ -1,11 +1,12 @@
 import {iconURL,peopleRecords,badge} from './residents.mjs'
 import {tr,display,level,translateUI,locale} from './language.mjs'
 import {byNeed,needGroups,stageName,matchesBuilding,productText} from './catalog.mjs'
-import {speed,straight} from './engine.mjs'
-import {unlock,upgrade,gate,coords,hints,initMarsh,drainage,changeResearch,readTerrain,albionSample,streets,flooded,isDrainTool,inside} from './drainage.mjs'
+import {district} from './infrastructure.mjs'
+import {speed,straight,traceRoute} from './engine.mjs'
+import {unlock,upgrade,gate,coords,hints,initMarsh,changeResearch,readTerrain,albionSample,flooded,isDrainTool,inside} from './drainage.mjs'
 import {bounds,lineBounds,pick,subtract,shift,moveArea,overlaps} from './edit.mjs'
 import {cacheImages,localImages,matchImages} from "./images.mjs"
-import {layers,routes,xy,center,analyze,spec,sample} from './engine.mjs'
+import {layers,routes,xy,center,spec,sample} from './engine.mjs'
 const {buildings:B,technologies:T}=await fetch('data.json').then(r=>r.json())
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+icons[n]+'</svg>',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 translateUI(()=>{
@@ -81,7 +82,8 @@ function save(){try{localStorage.setItem(key,JSON.stringify(p))}catch{tell('Loca
 function restore(from,to){if(!from.length)return;let before=p.name;to.push(JSON.stringify(p));p=JSON.parse(from.pop());if(p.name!==before)fit();reset();refresh(true)}
 function reset(){group=offset=cursorTile=null;selected=build=ghost=drag=null;mode='select';rotation=false;status()}
 function refresh(catalog=false){
- if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);water=drainage(p);streetMap=streets(p,water);a=analyze({...p,roads:streetMap},B);compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
+ if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);p.operational=p.operational!==false;p.roadCost=p.roadCost==='uniform'?'uniform':'weighted'
+ a=district(p,B);water=a.state.water;streetMap=a.state.roads;compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
  $('#project').innerHTML='<span>'+esc(p.sampleTitle?tr(p.sampleTitle):p.name)+'</span>'+icon('chevron-down');$('#region').innerHTML=regions[p.region]+icon('chevron-down');$('#techN').textContent=p.tech.length
  if(catalog)library();tools();inspect();paint();save()
 }
@@ -101,7 +103,7 @@ $('#drainControls').onclick=e=>{
  if(!k)return
  if(k==='help')return drainageGuide()
  if((k==='gate'||k==='channel')&&!water.enabled){
-  popup('Marsh Drainage','<p>Unlock gates and channels for marsh reclamation.</p><p>Coverage assumes dry land</p><button id="useDrain" class="active full">Enable Marsh Drainage</button>')
+  popup('Marsh Drainage','<p>Unlock gates and channels for marsh reclamation.</p><p>Flooded buildings and buildings without roads are excluded from operational coverage.</p><button id="useDrain" class="active full">Enable Marsh Drainage</button>')
   $('#useDrain').onclick=()=>{checkpoint();changeResearch(p,unlock,true);refresh();modal.close();action(k);hidePanels()}
   return
  }
@@ -114,18 +116,18 @@ $('#drainControls').onchange=e=>{
  refresh()
 }
 function drainageGuide(){
- popup('Albion drainage','<p>Drag a rectangle to mark marsh</p><p>Place a 3 × 3 gate at a shoreline slot</p><p>Drag through marsh from a gate edge</p><p>Active channels drain up to 8 tiles away. Roads can cross them. Wet roads become walkways.</p><h3>Capacity</h3><p>'+tr('Sluice Gate')+' × 75 · '+tr('Raising Sluices')+' × 155</p><p>Linked gates share capacity. The farthest tiles lose supply first. Red outlines mark flooding. Check coastal slots and marsh industries in game.</p><p>Remove channels or gates by dragging. Roads stay in place.</p><p>Coverage assumes dry land</p>')
+ popup('Albion drainage','<p>Drag a rectangle to mark marsh</p><p>Place a 3 × 3 gate at a shoreline slot</p><p>Drag through marsh from a gate edge</p><p>Active channels drain up to 8 tiles away. Roads can cross them. Wet roads become walkways.</p><h3>Capacity</h3><p>'+tr('Sluice Gate')+' × 75 · '+tr('Raising Sluices')+' × 155</p><p>Linked gates share capacity. The farthest tiles lose supply first. Red outlines mark flooding. Check coastal slots and marsh industries in game.</p><p>Remove channels or gates by dragging. Roads stay in place.</p><p>Flooded buildings and buildings without roads are excluded from operational coverage.</p>')
 }
 function waterReport(){
  if(!water)return ''
  const {active,capacity,total,excess,disconnected,dry,wetCount,atRisk,enabled,limit}=water
  const warnings=[]
- if(!enabled&&total)warnings.push('Marsh Drainage is off')
+ if(a.state.locked)warnings.push('Marsh Drainage is off')
  if(disconnected)warnings.push(stat('No gate connection',disconnected))
  if(excess)warnings.push(stat('Over capacity',excess))
- if(atRisk.size)warnings.push(stat('Flooded buildings',atRisk.size)+' · '+tr('Coverage assumes dry land'))
+ if(atRisk.size)warnings.push(stat('Flooded buildings',atRisk.size)+' · '+tr(p.operational?'Operational coverage':'Potential coverage'))
  const networks=[...water.networks.values()].filter(n=>n.gates.length)
- return '<div class="hydro"><div class="spread"><strong>Marsh drainage</strong><button class="link" data-do="drainHelp">Guide</button></div><div class="spread"><span>Active channels</span><b>'+active.size+' / '+total+'</b></div><div class="waterBar"><i style="width:'+Math.min(100,pct(active.size,capacity))+'%"></i></div><div>'+stat('Sluice Gate',p.gates.length)+' × '+limit+' = '+capacity+'</div>'+(networks.length>1?networks.map((v,i)=>'<div>'+stat('Network',i+1)+' · '+v.tiles+' / '+v.capacity+'</div>').join(''):'')+'<div class="landKey"><span>'+stat('Drained land',dry.size)+'</span><span>'+stat('Wet marsh',wetCount)+'</span></div>'+warnings.map(s=>'<div class="flood">'+s+'</div>').join('')+(!total?'<p class="note">'+joinLabels('Mark marsh','Sluice Gate','Drainage Channel')+'</p>':'')+'</div>'
+ return '<div class="hydro"><div class="spread"><strong>Marsh drainage</strong><button class="link" data-do="drainHelp">Guide</button></div><div class="spread"><span>Active channels</span><b>'+active.size+' / '+total+'</b></div><div class="waterBar"><i style="width:'+Math.min(100,pct(active.size,capacity))+'%"></i></div><div>'+stat('Sluice Gate',p.gates.length)+' × '+limit+' = '+capacity+'</div>'+(networks.length?networks.map((v,i)=>'<div>'+stat('Network',i+1)+' · '+stat('Active channels',v.used)+' / '+v.tiles+' · '+stat('Capacity',v.capacity)+'</div>').join(''):'')+'<div class="landKey"><span>'+stat('Drained land',dry.size)+'</span><span>'+stat('Wet marsh',wetCount)+'</span></div>'+warnings.map(s=>'<div class="flood">'+s+'</div>').join('')+(!total?'<p class="note">'+joinLabels('Mark marsh','Sluice Gate','Drainage Channel')+'</p>':'')+'</div>'
 }
 function drawTerrain(){
  if(!water)return
@@ -186,7 +188,7 @@ function editHint(){
  if(mode==='placeArea')return 'Click to place selection · Esc to cancel'
  if(mode==='eraseBox')return 'Drag a rectangle to delete · Release to apply'
  if(mode==='erase')return 'Drag a straight line to delete · Release to apply'
- if(mode==='road')return tr(road)+' · '+speed(road)+'× '+tr('street reach')+' · '+tr('Drag a straight line')
+ if(mode==='road')return tr(road)+' · '+costLabel(road)+' · '+tr('Drag a straight line')
  return ''
 }
 function editBar(){
@@ -340,7 +342,7 @@ function tile(d,path){
  const chosen=build?.id===d.id||(mode==='road'&&d.name===road)
  return '<button title="'+esc(title)+'" class="tile'+(chosen?' chosen':'')+'" data-id="'+d.id+'">'+img(d)+esc(label(d))+
   (shown?'<span class="productName">'+esc(text)+'</span>':'')+
-  '<small>'+(d.group==='Roads'?speed(d.name)+'× '+tr('street reach'):d.w+' × '+d.h)+'</small><span title="Building details" class="info">'+icon('info')+'</span></button>'
+  '<small>'+(d.group==='Roads'?costLabel(d.name):d.w+' × '+d.h)+'</small><span title="Building details" class="info">'+icon('info')+'</span></button>'
 }
 function searchTerms(d,path,parts){
  return [display(d),level(d),tr(d.group==='Homes'?'Residences':d.group),...parts.map(tr)]
@@ -410,7 +412,7 @@ $('#tools').onclick=$('#zoom').onclick=e=>{let t=e.target.closest('[data-action]
 function names(f){return Object.entries(f.attrs).map(([k,v])=>(v>0?'+':'')+v+' ' +tr(k==='Money'?'Income':k.replace(/([a-z])([A-Z])/g,'$1 $2'))).join(', ')}
 function chips(fx){return fx.map(f=>Object.entries(f.attrs).map(([k,v])=>'<span title="'+tr('Effect')+' '+f.id+(f.tech?' · '+tr(f.tech):'')+'" class="chip '+(v<0?'neg':'')+'">'+names({attrs:{[k]:v}})+(f.tech?' · '+tr(f.tech):'')+'</span>').join('')).join('')}
 function info(d){
- if(d.group==='Roads')return '<p>'+speed(d.name)+'× '+tr('street reach')+'</p>'+roadGuide()
+ if(d.group==='Roads')return '<p>'+costLabel(d.name)+'</p>'+roadGuide()
  const {r,fx}=spec(d,p.tech), ranges=layers(d,p.tech,current())
  return catalogInfo(d)+'<div class="stat spread"><div class="row">'+icon('grid-2x2')+'Footprint</div><b>'+d.w+' × '+d.h+'</b></div>'+ranges.map(l=>'<div class="stat spread"><div class="row">'+icon(l.road?'route':'radius')+(l.road?(l.estimate?'Road estimate':'Street range'):'Effect radius')+'</div><b>'+(l.fallback?'≈ ':'')+fmt(l.r)+' '+tr('tiles')+'</b></div>').join('')+(fx.length?chips(fx):d.group==='Homes'?'':'<p class="note">No active residential effect.</p>')+(d.tech.length?'<button class="mini" data-tech="'+d.id+'">'+icon('book-open')+'Technology <small>'+new Set(d.tech.filter(t=>p.tech.includes(t.name)).map(t=>t.name)).size+' / '+new Set(d.tech.map(t=>t.name)).size+'</small>'+icon('chevron-right')+'</button>':'')
 }
@@ -426,16 +428,29 @@ function comparison(){
 }
 const modes={radius:'Game effect scopes',road:'Road distance',connected:'Connected radius'}
 const current=()=>Object.hasOwn(modes,p.coverage)?p.coverage:'radius'
+function costLabel(name){
+ return stat('Cost',p.roadCost==='uniform'||speed(name)===1?'1':'⅔')
+}
 function roadGuide(){
- return '<p class="note">Road costs start at the adjacent tile. Fixed radii use building centers.</p><p>'+tr('Cost')+' / '+tr('tiles')+'</p><p>'+joinLabels('Dirt Road','Marsh Walkway')+' = 1<br>'+joinLabels('Paved Road','Marble Road')+' = ⅔</p>'
+ return '<p class="note">Road costs start at the adjacent tile. Fixed radii use building centers.</p><p>Road costs are estimates. Select a home to see its shortest routes.</p><p>'+tr('Cost')+' / '+tr('tiles')+'</p><p>'+joinLabels('Dirt Road','Marsh Walkway')+' = 1<br>'+joinLabels('Paved Road','Marble Road')+' = '+(p.roadCost==='uniform'?'1':'⅔')+'</p>'
+}
+function routeNote(layer,home){
+ if(!layer.road)return ''
+ const trace=traceRoute(layer,a.adjacent.get(home),streetMap,p.roadCost)
+ return '<small>'+Object.entries(trace.materials).map(([name,n])=>tr(name)+' × '+n).join(' · ')+'</small>'
 }
 function roadOptions(){
- popup('Production coverage','<p class="note">Production uses the configured effect range. Public services follow their own rules.</p>'+Object.entries(modes).map(([k,name],i)=>'<button data-model="'+k+'" class="option">'+icon(k===current()?'circle-check':k==='road'?'route':'radius')+'<div>'+name+'<small>'+['Most production effects use a radius. Markets follow roads.','Estimate along roads using the radius as a distance budget. Faster roads can extend reach beyond the circle.','Both buildings must touch the same road network and be within the original radius.'][i]+'</small></div></button>').join('')+'<p class="note">The two alternative models are estimates. Services and research keep their configured ranges.</p>'+roadGuide())
+ const option=(id,checked,title,desc)=>'<label class="option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'><span>'+tr(title)+'<small>'+tr(desc)+'</small></span></label>'
+ const controls=option('operational',p.operational,'Operational coverage','Flooded buildings and buildings without roads are excluded from operational coverage.')+
+  option('weighted',p.roadCost==='weighted','Weighted road costs','When off, every road tile costs 1.')
+ popup('Production coverage',controls+'<p class="note">Production uses the configured effect range. Public services follow their own rules.</p>'+Object.entries(modes).map(([k,name],i)=>'<button data-model="'+k+'" class="option">'+icon(k===current()?'circle-check':k==='road'?'route':'radius')+'<div>'+name+'<small>'+['Most production effects use a radius. Markets follow roads.','Estimate along roads using the radius as a distance budget. Faster roads can extend reach beyond the circle.','Both buildings must touch the same road network and be within the original radius.'][i]+'</small></div></button>').join('')+'<p class="note">The two alternative models are estimates. Services and research keep their configured ranges.</p>'+roadGuide())
+ $('#operational').onchange=e=>{checkpoint();p.operational=e.target.checked;refresh()}
+ $('#weighted').onchange=e=>{checkpoint();p.roadCost=e.target.checked?'weighted':'uniform';refresh(true);roadOptions();$('#weighted').focus()}
  $$('[data-model]').forEach(t=>t.onclick=()=>{checkpoint();p.coverage=t.dataset.model;modal.close();refresh()})
 }
 function inspect(){
- let isolated=[...a.links.values()].filter(s=>!s.size).length
- $('#roadMode').innerHTML='<button id="modeChoice">'+icon('route')+'<div><small>Coverage model</small>'+modes[current()]+'</div>'+icon('chevron-down')+'</button><div class="network">'+a.net.count+' '+tr(a.net.count===1?'road network':'road networks')+' · '+isolated+' '+tr('without road access')+'</div>'
+ const isolated=a.state.isolated.length
+ $('#roadMode').innerHTML='<button id="modeChoice">'+icon('route')+'<div><small>Coverage model</small>'+modes[current()]+'</div>'+icon('chevron-down')+'</button><div class="network">'+a.net.count+' '+tr(a.net.count===1?'road network':'road networks')+' · '+isolated+' '+tr('without road access')+'<br>'+tr(p.operational?'Operational coverage':'Potential coverage')+' · '+tr(p.roadCost==='weighted'?'Weighted road costs':'Uniform road costs')+'</div>'
  $('#modeChoice').onclick=roadOptions
 
  $('#overlay').className=overlay?'on':'';$('#overlay').setAttribute('aria-label',tr('Coverage overlay'));$('#overlay').setAttribute('aria-pressed',overlay)
@@ -452,7 +467,7 @@ function inspect(){
  let missing=compare.filter(i=>!a.types.get(i).hits.has(selected))
  html+='<p class="note">'+(missing.length?tr('Missing')+' · '+missing.map(i=>display(B[i])).join(', '):'All selected production types reach this home.')+'</p>'
  }
- html+='<div class="section"><h3>'+tr('Effect groups in range')+' ('+list.length+')</h3>'+list.map(({s,applied,dist,layer})=>'<button class="entry" data-select="'+p.items.indexOf(s.o)+'">'+img(s.d)+'<div>'+display(s.d)+'<small>'+fmt(dist)+' / '+fmt(layer.r)+' · '+tr(layer.road?'Road':'Radius')+'</small>'+chips(applied)+'</div></button>').join('')+(!list.length?'<p class="note">No active sources reach this home.</p>':'')+'</div>'
+ html+='<div class="section"><h3>'+tr('Effect groups in range')+' ('+list.length+')</h3>'+list.map(({s,applied,dist,layer})=>'<button class="entry" data-select="'+p.items.indexOf(s.o)+'">'+img(s.d)+'<div>'+display(s.d)+'<small>'+fmt(dist)+' / '+fmt(layer.r)+' · '+tr(layer.road?'Road estimate':'Radius')+'</small>'+routeNote(layer,selected)+chips(applied)+'</div></button>').join('')+(!list.length?'<p class="note">No active sources reach this home.</p>':'')+'</div>'
  }else if(!isHome){
  let src=a.sources.find(s=>s.o===selected)
  html+=info(obj)+(src?'<div class="stat spread">Homes in range <b>'+src.hits.size+' / '+n+'</b></div>':'')
@@ -557,11 +572,16 @@ function paint(){
  }
  if(!chosenHome&&compare.length){highlighted.clear();for(let o of p.items)if(compare.includes(o.id))highlighted.add(o)}
  let routeSet=new Set(),previewing=ghost&&(mode==='move'||mode==='build')
+ if(overlay&&chosenHome&&!previewing){
+  for(const {layer} of a.incoming.get(selected))if(layer.road){
+   for(const k of traceRoute(layer,a.adjacent.get(selected),streetMap,p.roadCost).path)routeSet.add(k)
+  }
+ }
  if(overlay&&previewing){
  const gd=B[ghost.id],q=spec(gd,p.tech)
- for(const l of layers(gd,p.tech,current()))if(l.road)for(let k of routes(ghost,streetMap,l.r).keys())routeSet.add(k)
+ for(const l of layers(gd,p.tech,current()))if(l.road)for(let k of routes(ghost,streetMap,l.r,p.roadCost).keys())routeSet.add(k)
  }
- if(overlay&&!previewing&&!chosenHome&&view&&!compare.length)for(let s of sources)if(s.fx.length){
+ if(overlay&&!previewing&&!chosenHome&&view&&!compare.length)for(let s of sources)if(s.fx.length&&!s.blocked){
  for(const l of s.ranges)if(l.streets){for(let k of l.streets.keys())routeSet.add(k)}else ring(s.o,l.r)
  }
  for(let k in p.roads){
@@ -661,9 +681,12 @@ board.onpointermove=e=>{
 }
 function tileTip(x,y){
  const k=xy(x,y),r=streetMap[k],parts=[]
- if(r)parts.push(tr(r)+' · '+speed(r)+'× '+tr('street reach'))
+ if(r)parts.push(tr(r)+' · '+costLabel(r))
  if(water?.occupied.has(k))parts.push(tr('Sluice gate')+' · '+stat('Capacity',water.limit))
- else if(p.channels?.[k])parts.push(water.active.has(k)?'Active channel':'Inactive channel')
+ else if(p.channels?.[k]){
+  const network=water.networks.get(water.ids.get(k))
+  parts.push(water.active.has(k)?'Active channel':!water.enabled?'Marsh Drainage is off':!network.gates.length?'No gate connection':'Over capacity')
+ }
  else if(p.marsh?.[k])parts.push(water.dry.has(k)?'Drained land':'Wet marsh')
  return parts.map(tr).join(' · ')
 }
@@ -721,7 +744,7 @@ function technologies(id){
  $('#clear').onclick=()=>{checkpoint();let visible=$$('#techList input').map(t=>t.value);for(const name of visible)changeResearch(p,name,false);if(isDrainTool(mode)&&!p.tech.includes(unlock))reset();render();refresh()}
  $('#done').onclick=()=>modal.close()
 }
-function roadMenu(){popup('Road type',regionB().filter(d=>d.group==='Roads').map(d=>'<button class="option" data-road="'+d.id+'">'+icon('route')+display(d)+' · '+speed(d.name)+'× '+tr('street reach')+(road===d.name?icon('check'):'')+'</button>').join(''))}
+function roadMenu(){popup('Road type',regionB().filter(d=>d.group==='Roads').map(d=>'<button class="option" data-road="'+d.id+'">'+icon('route')+display(d)+' · '+costLabel(d.name)+(road===d.name?icon('check'):'')+'</button>').join(''))}
 modal.onclick=e=>{let t=e.target.closest('button')?.dataset;if(e.target===modal){let b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close()}
  if(t?.v){setView(+t.v);modal.close()}if(t?.road){choose(B[t.road]);modal.close()}}
 function guide(){
@@ -755,6 +778,7 @@ function csv(){
  if(!incoming.length)rows.push([...l,tr('Uncovered'),'','','','','','','','',p.tech.map(tr).join(' | ')])
  for(let {s,dist,applied,layer} of incoming)for(let f of applied)rows.push([...l,display(s.d),s.o.x,s.o.y,tr(layer.road?(layer.estimate?'Road estimate':'Street range'):'Radius'),layer.r,fmt(dist),f.id,names(f),tr(f.tech)||'',p.tech.map(tr).join(' | ')])
  }
+ for(const [i,row] of rows.entries())row.push(i?tr(p.operational?'Operational coverage':'Potential coverage'):tr('Coverage'),i?tr(p.roadCost==='weighted'?'Weighted road costs':'Uniform road costs'):tr('Cost'))
  download(p.name+' '+tr('Coverage')+'.csv',rows.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv')
 }
 $('#export').onclick=()=>{
@@ -770,7 +794,7 @@ $('#import').onchange=async e=>{
  let guess=items.map(o=>B[o.guid]?.regions?.[0]).find(Boolean)
  let region=native?(items.some(o=>[31120,9035,23997].includes(o.guid))?'Celtic':guess):raw.region
  if(!Object.hasOwn(regions,region))throw Error()
- let plan={scopeVersion:2,coverage:Object.hasOwn(modes,raw.coverage)?raw.coverage:'radius',name:String(native?f.name.split('.')[0]:raw.name).slice(0,60),region,items:[],roads:{},tech:native?[]:[...new Set(raw.tech.filter(t=>Object.hasOwn(T,t)))]}
+ let plan={scopeVersion:2,operational:raw.operational!==false,roadCost:raw.roadCost==='uniform'?'uniform':'weighted',coverage:Object.hasOwn(modes,raw.coverage)?raw.coverage:'radius',name:String(native?f.name.split('.')[0]:raw.name).slice(0,60),region,items:[],roads:{},tech:native?[]:[...new Set(raw.tech.filter(t=>Object.hasOwn(T,t)))]}
  let int=x=>Number.isInteger(x)&&Math.abs(x)<100000
  if(!native)for(let [k,v] of Object.entries(raw.roads)){
  if(!/^-?\d{1,5},-?\d{1,5}$/.test(k)||!['Paved Road','Dirt Road','Marble Road',...(region==='Celtic'?['Marsh Walkway']:[])].includes(v))throw Error()

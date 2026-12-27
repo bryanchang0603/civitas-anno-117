@@ -17,7 +17,7 @@ npm start
 
 **Plan a district.** Select a province, drag a row of residences, then choose a production building in Coverage. Click a residence for its individual sources or use Compare production to find homes reached by every selected type. In Albion, mark marsh and place sluice gates and channels. Public builds use text markers by default. To add your own artwork, open Game icons and select local images or your installation’s `maindata/ui.rda`. These files stay on your device. The public project contains no game archives, private backups or hosted account service.
 
-**Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. The planner estimates potential coverage for operating buildings and excludes advisor effects, supply simulation and stacked attribute totals. Verify patch-specific behavior in game.
+**Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. Advisor effects, supply simulation and attribute totals remain outside the model. Verify patch-specific behavior in game.
 
 **Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
 
@@ -42,7 +42,7 @@ npm start
 
 **规划城区。** 选择行省，拖动放置一排住所，再从覆盖分析面板选择生产建筑。点击住所即可查看具体效果来源，使用生产覆盖对比功能可找出同时受到所有选定类型影响的住所。在阿尔比恩，可以标记沼泽、放置水闸并铺设排水渠。公开版默认使用文字标记。你可以通过游戏图标菜单导入本地图片或游戏安装目录中的 `maindata/ui.rda`。这些文件只保存在你的设备上，公开仓库不包含游戏资源包、私人备份或托管版的账户服务。
 
-**理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。规划器假设建筑正常运作，暂不模拟顾问效果、物资供应和属性叠加总值。涉及特定游戏版本的行为，请在游戏内核实。
+**理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。暂不模拟顾问效果、物资供应和属性叠加总值。涉及特定游戏版本的行为，请在游戏内核实。
 
 **开发优化器。** 完成依赖安装后，在另一个终端执行 `npm run example`。示例会启动本地模型上下文协议（MCP）服务器，使用与网页相同的计算引擎比较三个面包房位置。你可以自行生成候选布局，比较覆盖率、未满足的覆盖目标、道路连接和积水风险。[MCP 接口文档](docs/MCP.md)提供客户端配置、请求格式和规模限制。执行 `npm test` 可运行规划器和协议测试，执行 `npm run build` 可在 `dist/` 生成静态网站。
 

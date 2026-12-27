@@ -10,11 +10,11 @@ export function edge(o){
  for(let y=o.y;y<o.y+o.h;y++)a.push(xy(o.x-1,y),xy(o.x+o.w,y))
  return a
 }
-export function routes(o,roads,r){
+export function routes(o,roads,r,roadCost="weighted"){
  const costs=new Map(),slots=[]
  function visit(k,c){
   if(!roads[k])return
-  let n=c+3/speed(roads[k])
+  let n=c+tileCost(roads[k],roadCost)
   if(n>r*3+1e-6||n>=(costs.get(k)??Infinity))return
   costs.set(k,n);(slots[n]??=[]).push(k)
  }
@@ -35,7 +35,7 @@ export function layers(d,active,mode='radius'){
   const [scope,limit]=change||[d.scope,r]
   const estimate=scope==='Radius'&&d.group==='Production'&&mode==='road'
   const road=scope==='StreetDistance'||estimate
-  const key=(road?'s':'r')+limit
+  const key=(estimate?'e':road?'s':'r')+limit
   if(!groups.has(key))groups.set(key,{r:limit,road,estimate,fx:[],fallback:!!change&&[15519,15946,153380,31050].includes(d.id)})
   groups.get(key).fx.push(f)
  }
@@ -56,23 +56,49 @@ export function components(roads){
  }
  return {ids,count:id}
 }
-export function analyze(plan,B){
- const mode=plan.coverage||'radius',net=components(plan.roads)
- const adjacent=new Map(plan.items.map(o=>[o,edge(o).filter(k=>net.ids.has(k))]))
- const links=new Map(plan.items.map(o=>[o,new Set(adjacent.get(o).map(k=>net.ids.get(k)))]))
+// Integer thirds avoid floating point errors at the inclusive range boundary.
+function tileCost(name,model){return model==='uniform'?3:3/speed(name)}
+
+// Reconstruct one shortest path from the distance field, including both edge tiles.
+// Ties follow the fixed perimeter order, then west, east, north, south.
+export function traceRoute(layer,tiles,roads,roadCost){
+ const costs=layer.streets,path=[],materials={}
+ if(!costs)return null
+ let key,remaining=Infinity
+ for(const k of tiles)if(costs.get(k)<remaining){key=k;remaining=costs.get(k)}
+ if(!key)return null
+ const distance=remaining/3
+ while(remaining>0){
+  path.push(key)
+  const name=roads[key]
+  materials[name]=(materials[name]||0)+1
+  remaining-=tileCost(name,roadCost)
+  if(!remaining)break
+  const [x,y]=key.split(',').map(Number)
+  key=[xy(x-1,y),xy(x+1,y),xy(x,y-1),xy(x,y+1)].find(k=>costs.get(k)===remaining)
+  if(!key)throw Error('Inconsistent route costs')
+ }
+ return {path:path.reverse(),materials,distance}
+}
+
+export function analyze(plan,B,network,blocked=new Set()){
+ const mode=plan.coverage||'radius',net=network?.net??components(plan.roads)
+ const adjacent=network?.adjacent??new Map(plan.items.map(o=>[o,edge(o).filter(k=>net.ids.has(k))]))
+ const links=network?.links??new Map(plan.items.map(o=>[o,new Set(adjacent.get(o).map(k=>net.ids.get(k)))]))
 
  const houses=plan.items.filter(o=>B[o.id].group==='Homes'),sources=[],types=new Map(),incoming=new Map(houses.map(o=>[o,[]]))
  for(const o of plan.items){
   const d=B[o.id]
   if(d.group==='Homes')continue
   const {r,fx}=spec(d,plan.tech),ranges=layers(d,plan.tech,mode)
-  for(let l of ranges)if(l.road)l.streets=routes(o,plan.roads,l.r)
-  const hits=new Map(),s={o,d,r,fx,ranges,hits}
+  if(!blocked.has(o))for(let l of ranges)if(l.road)l.streets=routes(o,plan.roads,l.r,plan.roadCost)
+  const hits=new Map(),s={o,d,r,fx,ranges,hits,blocked:blocked.has(o)}
   sources.push(s)
   if(!types.has(o.id))types.set(o.id,{d,list:[],hits:new Set()})
   let group=types.get(o.id); group.list.push(s)
-  if(!fx.length)continue
+  if(!fx.length||s.blocked)continue
   for(const layer of ranges)for(const h of houses){
+   if(blocked.has(h))continue
    const {streets,r,fx}=layer
    if(!layer.road&&d.group==='Production'&&mode==='connected'&&![...links.get(h)].some(i=>links.get(o).has(i)))continue
    const dist=streets?Math.min(...adjacent.get(h).map(k=>(streets.get(k)??Infinity)/3)):distance(o,h)

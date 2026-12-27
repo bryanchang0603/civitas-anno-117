@@ -1,8 +1,10 @@
 // Protocol-independent API. Reuse the web planner's engine, including research exceptions.
 import {z} from 'zod'
 import data from '../client/data.json' with {type:'json'}
-import {analyze, xy, sample} from '../client/engine.mjs'
-import {albionSample, readTerrain, drainage, streets, upgrade, unlock} from '../client/drainage.mjs'
+import {traceRoute, xy, sample} from '../client/engine.mjs'
+import {albionSample, readTerrain, upgrade, unlock} from '../client/drainage.mjs'
+
+import {district,inspectInfrastructure} from '../client/infrastructure.mjs'
 
 export const {buildings,technologies}=data
 const coord=z.int().min(-99999).max(99999)
@@ -14,6 +16,7 @@ export const province=z.enum(['Roman','Celtic','Egyptian'])
 export const layout=z.strictObject({
   name:z.string().max(120).optional(),sampleTitle:z.string().optional(),scopeVersion:z.literal(2).optional(),
   region:province,coverage:z.enum(['radius','road','connected']).default('radius'),
+  operational:z.boolean().default(true),roadCost:z.enum(['weighted','uniform']).default('weighted'),
   items:z.array(item).max(4000),tech:z.array(z.enum(Object.keys(technologies))).max(26).default([]),
   roads:z.record(cell,z.enum(['Dirt Road','Paved Road','Marble Road','Marsh Walkway'])).default({}),
   marsh:terrain.optional(),channels:terrain.optional(),
@@ -58,15 +61,23 @@ function normalize(raw){
   return {...plan,...base,items:placed}
 }
 
-export function validate(raw){
-  const plan=normalize(raw)
-  const water=drainage(plan)
-  return {validGeometry:true,buildings:plan.items.length,roads:Object.keys(plan.roads).length,
-    drainage:water?{active:water.active.size,capacity:water.capacity,overCapacity:water.excess,
-      disconnected:water.disconnected,wet:water.wetCount,floodedItems:plan.items.flatMap((o,i)=>water.atRisk.has(o)?[i]:[])}:null}
+function diagnostics(state){
+  const {water,locked,checks,isolated,flooded,net}=state
+  return {checks,isolatedItems:isolated,floodedItems:flooded,roadNetworks:net.count,
+    drainage:water?{active:water.active.size,total:water.total,capacity:water.capacity,overCapacity:water.excess,
+      disconnected:water.disconnected,locked,wet:water.wetCount,floodedItems:flooded,
+      networks:[...water.networks.values()].filter(n=>n.gates.length).map(n=>({
+        gates:n.gates.map(g=>[g.x,g.y]),tiles:n.tiles,active:n.used,capacity:n.capacity
+      }))}:null}
 }
 
-export function evaluate(raw,required,detail=false){
+export function validate(raw){
+  const plan=normalize(raw)
+  return {validGeometry:true,buildings:plan.items.length,roads:Object.keys(plan.roads).length,
+    ...diagnostics(inspectInfrastructure(plan))}
+}
+
+export function evaluate(raw,required,detail=false,paths=false){
   const plan=normalize(raw)
   const objective=goals.parse(required)
   if(objective){
@@ -79,29 +90,46 @@ export function evaluate(raw,required,detail=false){
   const homes=plan.items.filter(o=>buildings[o.id].group==='Homes').length
   const sources=plan.items.length-homes
   if(sources*(homes+Object.keys(plan.roads).length)>2_000_000)throw Error('Split this layout into smaller districts for analysis')
-  const water=drainage(plan)
-  const result=analyze({...plan,roads:streets(plan,water)},buildings)
+  const result=district(plan,buildings)
+  const {water,roads,blocked}=result.state
+  let pathTiles=0
+  function routeFor(layer,home){
+    const route=traceRoute(layer,result.adjacent.get(home),roads,plan.roadCost)
+    pathTiles+=route.path.length
+    if(pathTiles>100000)throw Error('Too many route tiles. Disable paths or analyze a smaller district.')
+    return route
+  }
+  function matches(rows,ids){
+    return objective?objective.every(id=>ids.has(id)):rows.some(({s})=>s.d.group==='Production')
+  }
   const indices=new Map(plan.items.map((o,i)=>[o,i]))
-  let matched=0, dryMatched=0
+  let matched=0, dryMatched=0, operationalMatched=0
   const perHome=[]
   for(const home of result.houses){
     const reached=result.incoming.get(home)
     const ids=new Set(reached.map(({s})=>s.d.id))
-    const covered=objective?objective.every(id=>ids.has(id)):reached.some(({s})=>s.d.group==='Production')
+    const covered=matches(reached,ids)
+    let eligible=covered
+    if(covered&&!plan.operational){
+      const live=blocked.has(home)?[]:reached.filter(({s})=>!blocked.has(s.o))
+      eligible=matches(live,new Set(live.map(({s})=>s.d.id)))
+    }
+    if(eligible)operationalMatched++
     if(covered){
       matched++
       if(!water?.atRisk.has(home))dryMatched++
     }
-    if(detail)perHome.push({item:indices.get(home),covered,flooded:!!water?.atRisk.has(home),
+    if(detail)perHome.push({item:indices.get(home),covered,operationalCovered:eligible,roadAccess:!!result.links.get(home).size,flooded:!!water?.atRisk.has(home),
       sources:[...ids],missing:objective?.filter(id=>!ids.has(id))??[],
       effects:reached.map(({s,layer,dist,applied})=>({item:indices.get(s.o),distance:dist,range:layer.r,
         scope:layer.estimate?'roadEstimate':layer.road?'StreetDistance':'Radius',fallback:layer.fallback,
+        sourceOperational:!blocked.has(s.o),
+        ...(paths&&layer.road?{route:routeFor(layer,home)}:{}),
         effectIds:applied.map(f=>f.id)}))})
   }
   return {region:plan.region,mode:plan.coverage,required:objective??null,homes,matched,dryMatched,
-    fraction:homes?matched/homes:0,roadNetworks:result.net.count,
-    isolatedItems:plan.items.flatMap((o,i)=>result.links.get(o).size?[]:[i]),
-    floodedItems:plan.items.flatMap((o,i)=>water?.atRisk.has(o)?[i]:[]),
+    fraction:homes?matched/homes:0,operational:plan.operational,roadCost:plan.roadCost,operationalMatched,
+    ...diagnostics(result.state),
     bySourceType:[...result.types.values()].map(t=>({id:t.d.id,count:t.list.length,homes:t.hits.size})),
     ...(detail?{perHome}:{})}
 }

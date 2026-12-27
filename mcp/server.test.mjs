@@ -7,7 +7,7 @@ import {evaluate,validate,sampleFor} from './model.mjs'
 
 const home={id:3087,x:0,y:0}
 const bakery={id:3174,x:5,y:0}
-const near={region:'Roman',items:[home,bakery]}
+const near={region:'Roman',operational:false,items:[home,bakery]}
 const far={...near,items:[home,{...bakery,x:30}]}
 
 test('stdio handshake, discovery, all six tools, and recovery after rejected input',async t=>{
@@ -34,6 +34,11 @@ test('stdio handshake, discovery, all six tools, and recovery after rejected inp
  assert.equal(report.perHome.filter(h=>h.missing.length).length,5)
  const both=await call('compare_layouts',{layouts:[far,near],required:[3174]})
  assert.deepEqual(both.candidates.map(c=>c.deltaMatched),[0,1])
+ assert.equal(both.candidates[1].checks.roads,false)
+ assert.equal(both.candidates[1].operationalMatched,0)
+ const route=await call('analyze_layout',{layout:{...near,operational:true,coverage:'road',roads:{'3,0':'Dirt Road','4,0':'Paved Road'}},paths:true})
+ assert.deepEqual(route.perHome[0].effects[0].route.path,['4,0','3,0'])
+ assert.equal(route.perHome[0].effects[0].route.distance,5/3)
  const error=await client.callTool({name:'analyze_layout',arguments:{layout:{...near,items:[home,home]}}})
  assert.equal(error.isError,true)
  const albion=(await call('example_layout',{region:'Celtic'})).layout
@@ -62,4 +67,37 @@ test('reject invalid input without evaluating impossible candidates',()=>{
  assert.throws(()=>evaluate(near,[3174,3174]))
  assert.throws(()=>evaluate(near,[3087]))
  assert.equal(validate({...near,items:[{...bakery,rotated:true}]}).buildings,1)
+})
+test('separate road access, network reach and potential radius',()=>{
+ const layout={region:'Roman',items:[home,bakery]}
+ assert.equal(evaluate(layout).matched,0)
+ assert.equal(evaluate(near).operationalMatched,0)
+ assert.equal(validate(layout).checks.roads,false)
+ const split={...layout,roads:{'0,-1':'Dirt Road','5,-1':'Dirt Road'}}
+ assert.equal(evaluate(split).matched,1)
+ assert.equal(evaluate({...split,coverage:'connected'}).matched,0)
+ assert.equal(evaluate({...split,coverage:'road'}).matched,0)
+ const market={region:'Roman',items:[{id:3527,x:0,y:0},{id:3087,x:35,y:1}],
+  roads:Object.fromEntries(Array.from({length:30},(_,i)=>[(5+i)+',1','Paved Road']))}
+ assert.equal(evaluate(market,[3527]).matched,1)
+ assert.equal(evaluate({...market,roadCost:'uniform'},[3527]).matched,0)
+ assert.equal(evaluate({...market,roadCost:'uniform',tech:['Market Forces']},[3527]).matched,1)
+})
+test('a dry home cannot receive operational effects from a flooded brewery or vice versa',()=>{
+ const p={region:'Celtic',items:[{id:6414,x:0,y:0},{id:5570,x:5,y:0}],roads:{'3,0':'Paved Road','4,0':'Paved Road'}}
+ for(const k of ['5,0','0,0']){
+  const layout={...p,marsh:{[k]:true}}
+  const r=evaluate(layout,[5570],true)
+  assert.equal(r.checks.roads,true)
+  assert.equal(r.checks.drainage,false)
+  assert.equal(r.homes,1)
+  assert.equal(r.matched,0)
+  assert.deepEqual(r.perHome[0].missing,[5570])
+  const potential=evaluate({...layout,operational:false},[5570])
+  assert.equal(potential.matched,1)
+  assert.equal(potential.operationalMatched,0)
+ }
+ const route=evaluate({...p,coverage:'road',marsh:{'4,0':true}},[5570],true,true).perHome[0].effects[0].route
+ assert.equal(route.distance,5/3)
+ assert.deepEqual(route.materials,{'Marsh Walkway':1,'Paved Road':1})
 })
