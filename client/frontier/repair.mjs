@@ -24,7 +24,7 @@ export function wheel(names,rng,adaptive=true){
  return {pick,learn,entries}
 }
 
-export function makeRepairs(q,pool,rng,road,useMargins=true){
+export function makeRepairs(q,pool,rng,road,useMargins=true,screen){
  const w=q.width,h=q.height
  const int=n=>Math.floor(rng()*n),pick=a=>a[int(a.length)]
  const inside=o=>o.x>=0&&o.y>=0&&o.x+o.w<=w&&o.y+o.h<=h
@@ -73,6 +73,7 @@ export function makeRepairs(q,pool,rng,road,useMargins=true){
   // Sample feasible insertions near existing streets and rank them by the net
   // change at existing homes. New or repacked homes still need full scoring.
   if(kind==='insert'&&useMargins){
+   const net=screen?.network(layout)
    let best=null,high=-Infinity
    const seen=[],occupied=new Set(sites.map(s=>s.id))
    const choices=candidates[metric].filter(b=>!occupied.has(b.d.id))
@@ -92,7 +93,7 @@ export function makeRepairs(q,pool,rng,road,useMargins=true){
      for(let y=v.y;y<v.y+v.h&&!conflict;y++)for(let x=v.x;x<v.x+v.w;x++)if(layout.roads[xy(x,y)]){conflict=true;break}
      if(conflict)continue
      n++
-     const change=insertionGain(parent,v,d,metric)
+     const change=insertionGain(parent,v,d,metric,net)
      if(change>high){high=change;best=v}
     }
    }

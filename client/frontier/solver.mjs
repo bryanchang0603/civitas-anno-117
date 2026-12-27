@@ -8,11 +8,14 @@ import {evaluateTrial,score} from '../search/evaluation.mjs'
 import {generateTrial,neighbor} from '../search/candidates.mjs'
 import {proposals} from '../research/proposals.mjs'
 import {trimRoads} from '../research/network.mjs'
-import {district} from '../infrastructure.mjs'
+import {district,inspectInfrastructure} from '../infrastructure.mjs'
 import {Frontier,locate} from './archive.mjs'
 import {margins} from './margins.mjs'
 import {supportRoster,aroundCore,shelves} from './support.mjs'
 import {makeTerrain} from './terrain.mjs'
+import {makePacking} from './packing.mjs'
+import {makeBlocks} from './blocks.mjs'
+import {makeScreen} from './screen.mjs'
 import {makeRepairs,wheel} from './repair.mjs'
 
 export function createFrontier(B,raw,options={},clock=()=>performance.now()){
@@ -26,6 +29,7 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   !Number.isSafeInteger(minPopulation)||minPopulation<0)throw Error('Invalid search budget')
  const base={road,tech,coverage,roadCost,name}
  const land=makeTerrain(q,terrain,tech,road)
+ const screen=makeScreen(B,q,base,land)
  const catalog=eligible(B,q.region,q.home,tech)
  if(q.required.some(id=>!catalog.some(b=>b.d.id===id)))throw Error('Invalid building selection')
  const pool=catalog.filter(b=>fits(b.d,q))
@@ -41,14 +45,31 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
  const flex=[q,population].map(goals=>proposals(goals,neutral,rng,base))
  const front=new Frontier()
  const operators=wheel(['insert','exchange','district','repack','reroute','gridEdit','freeEdit'],rng,options.adaptive!==false)
- const repair=makeRepairs(q,pool,rng,road,options.useMargins!==false)
- let fallback,fallbackStarts=0
+ // A search tuning threshold, independent of the game's placement rules.
+ const area=q.width*q.height
+ const blocks=area>1200&&options.blocks!==false?makeBlocks(q,pool,base,land):null
+ const repack=blocks&&makePacking(q,screen)
+ const repair=makeRepairs(q,pool,rng,road,options.useMargins!==false,screen)
+ let fallback,fallbackStarts=0,blockStart=0
  let attempts=0,trials=0,improvements=0,lastImprovement=0,starts=0,done=false,bestCovered=null
  const limit=64+extraTrials
  const expired=()=>budgetSeconds?elapsed()>=1000*budgetSeconds:attempts>=limit
  function prepare(t,prune){
-  const layout=prune?trimRoads(t.layout,B):t.layout
-  const a=district(layout,B)
+  // A projected lot has fixed drainage independent of the sites. Reuse the
+  // full analysis returned by the pruner only for that exact plan object.
+  const water=screen.water
+  let last,analysis
+  function inspect(plan){
+   if(plan!==last){
+    const reusable=water&&!water.wetCount&&plan.gates===land.gates&&plan.marsh===land.marsh&&
+     plan.channels===land.channels&&plan.tech===tech
+    analysis=district(plan,B,reusable?inspectInfrastructure(plan,water):undefined)
+    last=plan
+   }
+   return analysis
+  }
+  const layout=prune?trimRoads(t.layout,B,inspect):t.layout
+  const a=inspect(layout)
   const stats=score(layout,B,q,a)
   if(a.net.count!==1||!stats.passes||t.stats.people!==stats.people||t.stats.covered!==stats.covered||
    Object.keys(stats.totals).some(key=>stats.totals[key]!==t.stats.totals[key]))return null
@@ -61,7 +82,13 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   attempts++
   let plan,operator,kind,prune=false
   const points=front.points
-  if(!points.length||attempts<=10||attempts%12===0){
+  // Give a sparse district new starts early. Dense districts keep their
+  // initial local search, then test the block templates on extended budgets.
+  if(blocks&&attempts===12)blockStart=points.some(p=>9*p.stats.homes>=area/2)?72:12
+  if(blockStart&&attempts%12===0&&attempts>=blockStart&&attempts<blockStart+48){
+   kind='blockStart';starts++;prune=true
+   plan=blocks((attempts-blockStart)/12)
+  }else if(!points.length||attempts<=10||attempts%12===0){
    if(!points.length&&attempts>=16&&attempts%3===1&&fallback===undefined){
     const ids=supportRoster(q,pool,tech)
     const goals=ids&&{...q,required:ids}
@@ -89,7 +116,11 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
    prune=kind==='reroute'||kind==='freeEdit'
    if(kind==='gridEdit')plan=neighbor(parent.layout,q,pool,rng)
    else if(kind==='freeEdit')plan=flex[p].change(parent.layout)
-   else plan=repair(parent,kind,p?'Population':'Money')
+   else{
+    const metric=p?'Population':'Money'
+    if(kind==='repack'&&repack&&attempts>=blockStart)plan=repack(parent,metric)
+    plan??=repair(parent,kind,metric)
+   }
   }
   let outcome=false
   if(land&&plan){plan=land.project(plan);prune=true}
@@ -98,7 +129,7 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
    // different order. Required facilities may move but must remain present.
    plan.objective=q
    if(q.required.every(id=>plan.items.some(o=>o.id===id))){
-    const trial=evaluateTrial(plan,B,q)
+    const trial=evaluateTrial(plan,B,q,screen.analyze(plan))
     if(trial)trials++
     if(trial?.stats?.passes&&(!land||land.meets(trial.layout))){
      outcome=front.consider({...trial,origin:kind,attempt:attempts},t=>prepare(t,prune))

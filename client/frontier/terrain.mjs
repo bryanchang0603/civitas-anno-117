@@ -35,9 +35,14 @@ export function makeTerrain(q,terrain,tech,road){
   return true
  }
  const mark=(grid,o)=>{for(let j=o.y;j<o.y+o.h;j++)grid.fill(1,j*w+o.x,j*w+o.x+o.w)}
+ const connected=new WeakSet()
  function project(plan){
-  const roads={...plan.roads}
-  for(const k of gateCells)delete roads[k]
+  // Accepted street objects are immutable. Clone before moving any road.
+  let roads=plan.roads
+  if(gateCells.some(k=>roads[k])){
+   roads={...roads}
+   for(const k of gateCells)delete roads[k]
+  }
   const grid=reserved.slice(),sites=[],waiting=[]
   for(const o of plan.items)if(o.id!==q.home){
    if(fits(grid,o)){mark(grid,o);sites.push(o)}
@@ -57,12 +62,14 @@ export function makeTerrain(q,terrain,tech,road){
    }
    if(!best)return
    mark(grid,best);sites.push(best)
+   if(roads===plan.roads)roads={...roads}
    for(let j=best.y;j<best.y+best.h;j++)for(let i=best.x;i<best.x+best.w;i++)delete roads[xy(i,j)]
   }
   const homes=plan.items.filter(o=>o.id===q.home&&fits(grid,o))
   const access=o=>edge(o).some(k=>roads[k])
   const base={...plan,gates,channels,marsh}
-  if(sites.every(access)&&components(roads).count===1){
+  if(sites.every(access)&&(connected.has(roads)||components(roads).count===1)){
+   connected.add(roads)
    return {...base,items:sites.concat(homes.filter(access)),roads}
   }
   const network=openNetwork(q,sites.concat(gates),homes,road)

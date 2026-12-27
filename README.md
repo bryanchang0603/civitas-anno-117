@@ -23,7 +23,7 @@ npm start
 
 **Choose an optimizer.** In Optimize, **Original · Independent** is the default. **Research · Flexible roads** places buildings before deriving a connected road network from the empty tiles. It uses simulated annealing, then removes roads while preserving access and effect distances. Its preview compares road tiles before and after pruning the same layout. The two searches never exchange layouts, random state or best scores. Read the [method and limitations](docs/RESEARCH.md) and [paired results](benchmarks/README.md#independent-solvers).
 
-**Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits.
+**Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits. See [larger districts](benchmarks/DENSITY.md) for the effects of increasing the search budget, changing reach and repacking homes.
 
 **Set island conditions.** City level defaults to 0 and stays fixed as the district changes. Choose your island’s status and difficulty, then select Romanisation in Albion or Egypt. The preview shows the change per home. In Albion the Pareto search offers dry land, reclaimed marsh, or both sides of a marsh boundary. Selecting a wet preset enables Marsh Drainage for the proposed plan and reserves land for sluices and channels.
 
@@ -60,7 +60,7 @@ npm start
 
 **选择优化算法。** 打开“优化”，默认使用“原版 · 独立运行”。“研究版 · 自由路网”先放置建筑，再从空地中找出连通的候选路网。模拟退火搜索结束后，系统在保留建筑通路和效果传播距离的前提下精简道路。预览中的两项道路格数表示同一方案精简前后的变化。两种算法不会互相调用，也不会共享候选布局、随机数状态或最优结果。详见[算法与限制](docs/RESEARCH.md)及[对照测试](benchmarks/README.md#independent-solvers)。
 
-**比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)。
+**比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)及[大地块密度与搜索预算对比](benchmarks/DENSITY.md)。
 
 **设置岛屿条件。** 城市等级默认为 0，表示不计城市等级加成或惩罚。选择等级与难度后，还可以为阿尔比恩和埃古普托斯设置罗马化程度。优化过程中城市等级固定，预览会显示每座住所的属性变化。阿尔比恩的帕累托搜索可选择陆地、沼泽地或陆地与沼泽交界。后两项会在候选布局中启用沼泽排水研究，并为水闸和排水渠预留空间。
 

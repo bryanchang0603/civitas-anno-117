@@ -8,7 +8,7 @@ import {householdChecks,withinTolerance,lotChecks,retain} from './constraints.mj
 
 import {empty,add,gain} from './effects.mjs'
 
-function household(home,analysis,q,base){
+export function household(home,analysis,q,base){
  const attrs=add(empty(),base)
  const seen=new Set(),ids=new Set(),boosts=new Set()
  for(const {s,applied} of analysis.incoming.get(home)){
@@ -54,8 +54,7 @@ export function score(plan,B,raw,analysis=district(plan,B)){
  return {...stats,missing,fits,checks,passes:stats.passes&&fits&&!missing.length&&checks.passed}
 }
 
-export function evaluateTrial(plan,B,q){
- const a=district(plan,B)
+export function evaluateTrial(plan,B,q,a=district(plan,B)){
  if(!a.state.checks.passed||!a.houses.length)return null
  const base=residenceBase(q)
  const rows=a.houses.map(home=>household(home,a,q,base))

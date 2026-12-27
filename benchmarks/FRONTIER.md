@@ -1,5 +1,7 @@
 # Testing population and income
 
+These measurements describe the earlier Pareto release at `4b19dd7`. The [large-district experiments](DENSITY.md) compare the revised optimizer with that release. Use the earlier commit to reproduce the historical search decisions below.
+
 The default test lot is a square with side `ceil(1.5 × R)`. The [size helper](lot.mjs) takes the largest circular effect radius that can reach the selected residence, after technology and effect overrides. A road distance is a path budget in different units. A second stress test deliberately includes those larger numbers when sizing the lot, while still using the configured propagation rules to evaluate buildings. The editor keeps its 36 × 28 initial selection and accepts dimensions up to 138.
 
 | Province | Homes tested by class | City levels | Radius and default side | Longest street budget and stress side |

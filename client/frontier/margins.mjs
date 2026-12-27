@@ -49,20 +49,22 @@ export function margins(analysis,q){
 // agree with ordinary radii here because every entrance shares this component.
 // Exclude any home displaced by the new footprint or made unsafe by its debuffs.
 // The final trial also checks coverage tolerance and newly packed residences.
-export function insertionGain({layout,byHome},site,d,metric){
+export function insertionGain({layout,byHome},site,d,metric,net){
  const {objective:q,tech,coverage,roadCost,roads}=layout
- const effects=layers(d,tech,coverage).map(layer=>({
-  ...layer,fx:layer.fx.filter(f=>f.targets.includes(q.home)),
-  paths:layer.road?routes(site,roads,layer.r,roadCost):null
- }))
+ const effects=net?net.source(site):layers(d,tech,coverage).map(layer=>{
+  const paths=layer.road?routes(site,roads,layer.r,roadCost):null
+  return {fx:layer.fx.filter(f=>f.targets.includes(q.home)),
+   reaches:(h,edges)=>paths?edges.some(k=>paths.has(k)):distance(site,h)<=layer.r+1e-6}
+ })
  let change=0
  for(const [h,{total,seen,edges}] of byHome){
   if(h.x<site.x+site.w&&site.x<h.x+h.w&&h.y<site.y+site.h&&site.y<h.y+h.h){
    change-=total[metric];continue
   }
   let delta,applied
-  for(const {paths,r,fx} of effects){
-   if(paths?!edges.some(k=>paths.has(k)):distance(site,h)>r+1e-6)continue
+  const adj=net?net.entrances(h):edges
+  for(const {fx,reaches} of effects){
+   if(!reaches(h,adj))continue
    for(const f of fx){
     if(seen.has(f.id)||applied?.has(f.id))continue
     ;(applied??=new Set()).add(f.id)

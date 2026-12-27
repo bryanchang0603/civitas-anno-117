@@ -49,9 +49,9 @@ export function openNetwork(q,facilities,homes,road){
 // Preserve a shortest-path witness for each street effect including penalties.
 // Then connect its components and all remaining building entrances. For the
 // final tree even the isolated endpoints must still be in the original graph.
-export function trimRoads(plan,B){
+export function trimRoads(plan,B,inspect=district){
  const q=plan.objective
- const before=district(plan,B),retained=new Set()
+ const before=inspect(plan,B),retained=new Set()
  const original=plan.roads,keys=Object.keys(original)
  const links=before.state.adjacent
  const witnesses=[]
@@ -112,7 +112,7 @@ export function trimRoads(plan,B){
  const roads={}
  for(const i of tree)roads[keys[i]]=original[keys[i]]
  const proposal={...plan,roads}
- const after=district(proposal,B)
+ const after=inspect(proposal,B)
  if(after.net.count!==1||!after.state.checks.passed)return plan
  // Removing streets cannot introduce effects on these single-material roads.
  // Check the full effect list as well as the final population and guards.

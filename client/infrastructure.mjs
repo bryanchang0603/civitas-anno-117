@@ -2,8 +2,8 @@
 import {analyze,components,edge} from './engine.mjs'
 import {drainage,streets} from './drainage.mjs'
 
-export function inspectInfrastructure(plan){
- const water=drainage(plan),roads=streets(plan,water),net=components(roads)
+export function inspectInfrastructure(plan,water=drainage(plan)){
+ const roads=streets(plan,water),net=components(roads)
  const adjacent=new Map(),links=new Map(),blocked=new Set(),isolated=[],flooded=[]
  plan.items.forEach((o,index)=>{
   const tiles=edge(o).filter(k=>net.ids.has(k))
