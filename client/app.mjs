@@ -1,3 +1,5 @@
+import {openObjectives,objectiveCard} from './objectives.mjs'
+import {objective} from './optimizer.mjs'
 import {iconURL,peopleRecords,badge} from './residents.mjs'
 import {tr,display,level,translateUI,locale} from './language.mjs'
 import {byNeed,needGroups,stageName,matchesBuilding,productText} from './catalog.mjs'
@@ -489,7 +491,7 @@ function inspect(){
  }
  if(!a.sources.length)html+='<p class="empty">Place production buildings and residences to compare their coverage.</p>'
  html+='<button class="mini" data-do="guide">'+icon('info')+'How coverage works</button>'
- $('#analysis').innerHTML=waterReport()+html
+ $('#analysis').innerHTML=objectiveCard(p,B,a)+waterReport()+html
  $('#legend').innerHTML=!overlay?'':compare.length&&!(selected&&isHome)?'<b></b>'+stat('All',compare.length)+' <b style="background:#97621e"></b>Some <b style="background:#913e2a"></b>None':selected&&isHome?'<b></b>In range <b class="focus"></b>Selected home':'<b></b>Covered <b class="off"></b>Uncovered <b class="focus"></b><span>Source</span>'
 }
 function setView(id){compare=[];reset();view=id;overlay=true;inspect();paint();tools();$('#analysis').scrollTop=0;hidePanels()}
@@ -505,6 +507,7 @@ $('#analysis').onclick=e=>{
  switch(t.do){
  case 'compare':comparison();break
  case 'single':setView(compare[0]);break
+ case 'objectives':$('#openGoals').click();break
  case 'guide':guide();break
  case 'drainHelp':drainageGuide();break
  case 'filter':popup('Coverage layer','<button class="option" data-v="0">'+icon('layers')+'All production</button>'+[...a.types.values()].map(t=>'<button class="option" data-v="'+t.d.id+'">'+img(t.d)+display(t.d)+'<small>'+t.list.length+' '+tr('placed')+'</small></button>').join(''));break
@@ -523,6 +526,7 @@ function fit(){
  for(let key in p.roads){let [x,y]=key.split(',').map(Number);add(x,y,x+1,y+1)}
  for(const key in p.marsh){const [x,y]=coords(key);add(x,y,x+1,y+1)}
  for(const g of p.gates||[])add(g.x,g.y,g.x+3,g.y+3)
+ if(p.objective)add(0,0,p.objective.width,p.objective.height)
  if(!isFinite(x0))add(-15,-10,15,10)
  cx=(x0+x1)/2;cy=(y0+y1)/2;z=Math.max(.5,Math.min(32,(w-36)/(x1-x0+4),(h-150)/(y1-y0+3)))
 }
@@ -595,6 +599,10 @@ function paint(){
  ctx.stroke();ctx.fillStyle='#fff5cd55';ctx.fillRect(px+1,py+1,z-2,1)}
  }
  drawChannels()
+ if(p.objective){
+  ctx.save();ctx.strokeStyle='#735124';ctx.lineWidth=2;ctx.setLineDash([6,4])
+  ctx.strokeRect(X(0)-1,Y(0)-1,p.objective.width*z+2,p.objective.height*z+2);ctx.restore()
+ }
  for(let o of p.items){
  if(X(o.x)>w||Y(o.y)>h||X(o.x+o.w)<0||Y(o.y+o.h)<0)continue
  let home=a.incoming.has(o),inRange=chosenHome?highlighted.has(o):hits.has(o),active=chosenHome?o===selected:highlighted.has(o)
@@ -710,7 +718,7 @@ board.onpointerup=board.onpointercancel=e=>{
 }
 board.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...point(e))};board.onauxclick=e=>e.preventDefault()
 window.onkeydown=e=>{
- if(modal.open||e.target.matches('input:not([type=checkbox]),select'))return
+ if(modal.open||$('#optimizer').open||e.target.matches('input:not([type=checkbox]),select'))return
  if(e.key===' '){space=true;e.preventDefault();return}
  if(e.ctrlKey||e.metaKey){if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();action(e.shiftKey||e.key==='y'?'redo':'undo')}return}
  if(mode==='picked'&&['Delete','Backspace','m','M'].includes(e.key)){e.preventDefault();groupEdit(e.key.toLowerCase()==='m'?'moveGroup':'deleteGroup');return}
@@ -754,8 +762,9 @@ function guide(){
 }
 $('#help').onclick=guide;$('#tech').onclick=()=>technologies()
 function opt(id,i,name,note=''){return '<button class="option" id="'+id+'">'+icon(i)+'<div>'+name+(note?'<small>'+note+'</small>':'')+'</div></button>'}
+$('#openGoals').onclick=()=>openObjectives({plan:p,B,regions,source,loadPlan,esc,selectedHome:B[selected?.id]?.resident?selected.id:null})
 function loadPlan(plan){
- compare=[];checkpoint();p=plan;road='Paved Road';reset();$('#search').value='';view=p.items.find(o=>B[o.id].group==='Production')?.id||0;fit();refresh(true);modal.close();hidePanels()
+ compare=[];checkpoint();p=plan;road=(plan.objective&&Object.values(plan.roads)[0])||'Paved Road';reset();$('#search').value='';view=p.items.find(o=>B[o.id].group==='Production')?.id||0;fit();refresh(true);modal.close();hidePanels()
 }
 function newPlan(){
  popup('New layout','<p class="note">Replaces this browser’s current layout. Export a copy first to keep it.</p><label>Layout name<input type="text" id="name" maxlength="60" value="'+esc(tr('New District'))+'"></label><h3>Province</h3><select id="province">'+Object.keys(regions).map(k=>'<option value="'+k+'" '+(k===p.region?'selected':'')+'>'+regions[k]+'</option>').join('')+'</select><div class="actions"><button class="active full" id="new">Create blank layout</button></div>'+opt('demo','map','Open sample district',joinLabels('Aventine District','Latium'))+opt('fenDemo','map','Open Albion drainage sample',joinLabels('Fenwater','Sluice Gate','Drainage Channel')))
@@ -799,6 +808,7 @@ $('#import').onchange=async e=>{
  if(!native)for(let [k,v] of Object.entries(raw.roads)){
  if(!/^-?\d{1,5},-?\d{1,5}$/.test(k)||!['Paved Road','Dirt Road','Marble Road',...(region==='Celtic'?['Marsh Walkway']:[])].includes(v))throw Error()
  plan.roads[k]=v}
+ if(!native&&raw.objective)plan.objective=objective(raw.objective,B)
  readTerrain(native?{}:raw,plan)
  if(native)items=[...items].sort((a,b)=>Number(a.guid===31120)-Number(b.guid===31120))
  for(let obj of items){

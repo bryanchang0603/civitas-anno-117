@@ -1,9 +1,9 @@
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'
 import {z} from 'zod'
-import {buildings,technologies,province,layout,goals,sampleFor,validate,evaluate} from './model.mjs'
+import {buildings,technologies,province,layout,goals,sampleFor,validate,evaluate,settings,generate} from './model.mjs'
 
-const server=new McpServer({name:'civitas-anno-117',version:'0.1.0'})
+const server=new McpServer({name:'civitas-anno-117',version:'0.2.0'})
 function register(name,description,inputSchema,run){
   server.registerTool(name,{description,inputSchema,
     annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
@@ -38,12 +38,16 @@ register('validate_layout','Check province, footprints, roads, research and drai
   args=>validate(args.layout))
 register('analyze_layout','Default coverage excludes flooded or roadless sources and homes. Set layout.operational=false for potential reach. Counts negative effects too. Set detail=true for source distances and unmet goals.',
   {layout,required:goals,detail:z.boolean().default(false),paths:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail||args.paths,args.paths))
+register('optimize_layout','Generate a new flat lot. home is a residence GUID. required contains mandatory building types, or [] for automatic selection. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must exceed zero per home unless in allowNegative.',{
+  objective:settings,tech:layout.shape.tech,coverage:layout.shape.coverage,roadCost:layout.shape.roadCost,
+  road:z.enum(['Dirt Road','Paved Road','Marble Road']).default('Paved Road')
+},generate)
 register('compare_layouts','Evaluate 2–8 alternative layouts against one objective. Returns scores and deltas from the first in input order.',
   {layouts:z.array(layout).min(2).max(8),required:goals},({layouts,required})=>{
     const results=layouts.map(p=>evaluate(p,required))
     return {candidates:results.map((r,index)=>({index,homes:r.homes,matched:r.matched,dryMatched:r.dryMatched,
       fraction:r.fraction,deltaMatched:r.matched-results[0].matched,deltaFraction:r.fraction-results[0].fraction,
-      checks:r.checks,operationalMatched:r.operationalMatched,deltaOperational:r.operationalMatched-results[0].operationalMatched,
+      ...(r.objectiveScore?{objectiveScore:r.objectiveScore}:{}),checks:r.checks,operationalMatched:r.operationalMatched,deltaOperational:r.operationalMatched-results[0].operationalMatched,
       operational:r.operational,roadCost:r.roadCost,isolated:r.isolatedItems.length,flooded:r.floodedItems.length}))}
   })
 await server.connect(new StdioServerTransport())

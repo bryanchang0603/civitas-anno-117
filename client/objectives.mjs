@@ -1,0 +1,169 @@
+import {eligible,guards,metrics,objective,score,optimize} from './optimizer.mjs'
+import {profiles} from './profiles.mjs'
+import {display,level,tr} from './language.mjs'
+
+const label=k=>tr(({Money:'Income',Labor:'Workforce',FireSafety:'Fire Safety',Belief:'Faith'})[k]||k)
+const fmt=n=>Number(n.toFixed(2))
+const number=(id,title,n,min=8,max=128)=>'<label>'+tr(title)+'<input type="number" name="'+id+'" value="'+n+'" required min="'+min+'" max="'+max+'" step="1"></label>'
+const select=(id,title)=>'<label>'+tr(title)+'<select name="'+id+'"></select></label>'
+const options=(el,list,id)=>el.replaceChildren(...list.map(([key,name])=>new Option(name,key,false,String(key)===String(id))))
+const pct=s=>fmt(100-s.missedPercent)+'%'
+function summary(s){
+ return '<div class="goalScore"><strong>'+s.covered+' / '+s.people+'</strong><b>'+pct(s)+'</b></div><div class="goalTrack"><i style="width:'+pct(s)+'"></i></div><div class="spread"><span>'+tr('Population')+'</span><span>'+tr('Uncovered')+' · '+s.missed+'</span></div>'
+}
+export function objectiveCard(plan,B,analysis){
+ if(!plan.objective)return ''
+ const q=plan.objective,s=score(plan,B,q,analysis)
+ return '<button class="goalCard" data-do="objectives"><span class="spread"><b>'+tr('Optimize')+' · '+q.width+' × '+q.height+'</b><span class="'+(s.passes?'':'goalWarn')+'">'+(s.passes?'✓':tr('Check layout'))+'</span></span>'+summary(s)+
+  '<small>'+q.priorities.map(k=>label(k)+' '+fmt(s.totals[k])).join(' · ')+'</small>'+
+  (s.unsafe?'<span class="goalWarn">'+tr('Check layout')+' · '+s.unsafe+'</span>':'')+'</button>'
+}
+
+export function openObjectives({plan,B,regions,source,loadPlan,esc,selectedHome}){
+ const dialog=document.querySelector('#optimizer')
+ const el=s=>dialog.querySelector(s)
+ const saved=plan.objective
+ const getHomes=region=>Object.values(B).filter(b=>b.resident&&b.regions.includes(region))
+ const q=objective(saved??{region:plan.region,home:selectedHome||plan.items.find(o=>B[o.id].resident)?.id||getHomes(plan.region)[0].id},B)
+ let selected=new Set(q.required),order=[...q.priorities,...metrics.filter(k=>!q.priorities.includes(k))]
+ const active=new Set(q.priorities)
+ let worker=null,result=null,list=[]
+ dialog.innerHTML='<div class="mhead"><h2>'+tr('Optimize')+'</h2><button type="button" id="endGoals" aria-label="'+tr('Close')+'">×</button></div>'+
+ '<form id="goals"><div class="goalBody"><div class="goalConfig">'+
+ '<div class="goalPair">'+select('region','Province')+select('home','Residence')+'</div>'+
+ '<div class="goalTriple">'+number('width','Width',q.width)+number('height','Height',q.height)+number('tolerance','Uncovered %',q.tolerance,0,100)+'</div>'+
+ '<div class="goalPair">'+select('road','Road type')+select('coverage','Coverage model')+'</div>'+
+ '<h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div>'+
+ '<h3>'+tr('Allow zero or negative')+'</h3><p>'+tr('Unchecked values must be positive at every home.')+'</p><div class="guardRow">'+
+ guards.map(k=>'<label><input type="checkbox" name="guard" value="'+k+'" '+(q.allowNegative.includes(k)?'checked':'')+'>'+label(k)+'</label>').join('')+'</div>'+
+ '<details><summary>'+tr('Settings')+'</summary><div id="estimate"></div></details></div>'+
+ '<div class="goalBuildings"><div class="spread"><h3>'+tr('Buildings')+' <span id="chosenCount"></span></h3><button type="button" class="link" id="clearPicks">'+tr('Clear')+'</button></div>'+
+ '<p>'+tr('Select required buildings or leave empty to use all eligible types. Safety support is automatic.')+' '+tr('Automatic coverage requires a boost to every chosen attribute.')+'</p>'+
+ '<input type="search" id="findPick" placeholder="'+tr('Buildings, goods, needs')+'" aria-label="'+tr('Filter')+'"><div id="goalList"></div></div>'+
+ '<section id="proposal" hidden></section></div>'+
+ '<div class="goalFooter"><span id="goalMessage" role="status"></span><button type="button" id="editGoals" hidden>'+tr('Settings')+'</button><button type="submit" class="active" id="runGoals">'+tr('Generate layout')+'</button><button type="button" class="active" id="useGoals" hidden>'+tr('Apply layout')+'</button></div></form>'
+ const form=el('form'),fields=form.elements,msg=el('#goalMessage'),run=el('#runGoals')
+ const region=fields.namedItem('region'),home=fields.namedItem('home')
+ options(region,Object.entries(regions),q.region)
+ options(fields.namedItem('coverage'),[['radius',tr('Game effect scopes')],['road',tr('Road distance')],['connected',tr('Connected radius')]],plan.coverage)
+ function priorities(){
+  let rank=0
+  el('#priorities').innerHTML=order.map((k,i)=>'<div class="priority"><label><input type="checkbox" data-metric="'+k+'" '+(active.has(k)?'checked':'')+'><b>'+(active.has(k)?++rank:'·')+'</b>'+label(k)+'</label>'+
+   [-1,1].map(step=>'<button type="button" data-step="'+step+'" data-at="'+i+'" aria-label="'+label(k)+' '+(step<0?'↑':'↓')+'" '+(!order[i+step]?'disabled':'')+'>'+(step<0?'↑':'↓')+'</button>').join('')+'</div>').join('')
+ }
+ function count(){el('#chosenCount').textContent=selected.size?selected.size+' / '+list.length:tr('All')+' · '+list.length}
+ function renderList(){
+  const term=el('#findPick').value.toLowerCase().trim()
+  const filtered=list.filter(({d})=>[display(d),d.name,d.id,tr(d.catalog?.product||''),...(d.catalog?.classes||[]).map(c=>tr(c.need)),d.catalog?.product||''].join(' ').toLowerCase().includes(term))
+  el('#goalList').innerHTML=filtered.map(({d,attrs})=>'<label><input type="checkbox" value="'+d.id+'" '+(selected.has(d.id)?'checked':'')+'><img src="'+esc(source(d))+'" alt=""><span>'+esc(display(d))+'<small>'+d.w+' × '+d.h+' · '+Object.entries(attrs).filter(([,v])=>v).map(([k,v])=>label(k)+' '+(v>0?'+':'')+v).join(' · ')+'</small></span></label>').join('')||'<p>'+tr('No matching buildings')+'</p>'
+  count()
+ }
+ const tech=()=>region.value===plan.region?plan.tech:[]
+ function resetList(){
+  list=eligible(B,region.value,+home.value,tech()).sort((a,b)=>display(a.d).localeCompare(display(b.d)))
+  const ids=new Set(list.map(b=>b.d.id))
+  selected=new Set([...selected].filter(id=>ids.has(id)))
+  el('#findPick').value=''
+  renderList()
+  const profile=profiles[home.value]
+  el('#estimate').innerHTML='<p>'+tr('Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')+'</p><p>'+tr('Population')+' +'+profile.goods.Population+' / '+tr('Residence')+' · '+tr('Workforce')+' × '+profile.labor+'<br>'+tr('Research')+' · '+(tech().map(tr).join(', ')||'0')+'<br>'+tr(plan.roadCost==='uniform'?'Uniform road costs':'Weighted road costs')+'</p>'
+ }
+ function resetRegion(initial){
+  options(home,getHomes(region.value).map(d=>[d.id,level(d)]),initial?q.home:null)
+  options(fields.namedItem('road'),['Dirt Road','Paved Road','Marble Road'].map(k=>[k,tr(k)]),saved&&initial?Object.values(plan.roads)[0]:'Paved Road')
+  if(!initial)selected.clear()
+  resetList()
+ }
+ resetRegion(true);priorities()
+ region.onchange=()=>resetRegion(false)
+ home.onchange=resetList
+ el('#findPick').oninput=renderList
+ el('#clearPicks').onclick=()=>{selected.clear();renderList()}
+ el('#goalList').onchange=e=>{const id=+e.target.value;e.target.checked?selected.add(id):selected.delete(id);count()}
+ el('#priorities').onchange=e=>{const k=e.target.dataset.metric;e.target.checked?active.add(k):active.delete(k);priorities()}
+ el('#priorities').onclick=e=>{
+  const {at,step}=e.target.dataset
+  if(!step)return
+  const i=+at,j=i+Number(step)
+  ;[order[i],order[j]]=[order[j],order[i]]
+  priorities()
+ }
+ function stage(preview){
+  form.classList.toggle('previewing',preview)
+  el('#proposal').hidden=!preview
+  el('#useGoals').hidden=el('#editGoals').hidden=!preview
+  run.hidden=preview
+  msg.textContent=preview?tr('Replaces this browser’s current layout. Export a copy first to keep it.'):''
+ }
+ function preview(){
+  const {layout,stats:s}=result
+  const keys=layout.objective.priorities
+  const counts=new Map()
+  for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
+  el('#proposal').innerHTML='<div class="lotPreview"><canvas></canvas><p>'+regions[layout.region]+' · '+layout.objective.width+' × '+layout.objective.height+' · '+level(B[layout.objective.home])+' × '+s.homes+'</p><p>'+tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span></p></div>'+
+   '<div class="goalResults"><h3>'+tr('Population')+'</h3>'+summary(s)+'<h3>'+tr('Priorities')+'</h3>'+keys.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join('')+
+   '<h3>'+tr('Minimum per home')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.minimum[k]<=0?'goalWarn':'')+'">'+s.minimum[k]+'</b></div>').join('')+
+   '<h3>'+tr('Buildings')+'</h3>'+[...counts].map(([id,n])=>'<div class="spread"><span>'+(selected.has(id)?'✓ ':'')+esc(display(B[id]))+'</span><b>× '+n+'</b></div>').join('')+
+   '<p>'+tr('Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')+'</p></div>'
+  stage(true)
+  drawLot(el('canvas'),layout,B,new Set(result.coveredKeys))
+ }
+ el('#editGoals').onclick=()=>stage(false)
+ el('#endGoals').onclick=()=>dialog.close()
+ el('#useGoals').onclick=()=>{if(result?.stats?.passes){dialog.close();loadPlan(result.layout)}}
+ dialog.onclose=()=>{worker?.terminate();worker=null}
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!active.size){msg.textContent=tr('Choose a priority');return}
+  const data=new FormData(form)
+  const settings={populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+data.get('tolerance'),
+   required:[...selected],allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
+  const opts={coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  worker?.terminate()
+  run.disabled=true
+  const panel=el('.goalBody')
+  panel.inert=true
+  msg.textContent=tr('Optimize')+'…'
+  const stop=()=>{worker?.terminate();worker=null;run.disabled=false;panel.inert=false}
+  const fail=error=>{stop();msg.textContent=tr(error||'No layout fits')}
+  function finish(candidate){
+   if(!candidate?.stats?.passes){fail(candidate?.reason);return}
+   result=candidate;stop();preview()
+  }
+  // Embedded browsers can deny module workers. Keep generation available there.
+  function fallback(){
+   worker?.terminate()
+   worker=null
+   if(!dialog.open)return
+   try{finish(optimize(B,settings,opts))}catch{fail('Generation failed')}
+  }
+  try{
+   worker=new Worker(new URL('./optimizer-worker.mjs',import.meta.url),{type:'module'})
+   worker.onerror=e=>{e.preventDefault();fallback()}
+   worker.onmessage=({data})=>{
+    if('progress' in data){msg.textContent=tr('Optimize')+' · '+data.progress+'%';return}
+    if(data.error){fail(data.error);return}
+    finish(data.result)
+   }
+   worker.postMessage({catalog:B,settings,options:opts})
+  }catch{fallback()}
+ }
+ dialog.showModal()
+}
+function drawLot(canvas,layout,B,covered){
+ const {width,height}=layout.objective,scale=12
+ canvas.width=width*scale;canvas.height=height*scale
+ const ctx=canvas.getContext('2d')
+ ctx.scale(scale,scale)
+ ctx.fillStyle='#e3e6d2';ctx.fillRect(0,0,width,height)
+ ctx.fillStyle='#b9ac92'
+ for(const key of Object.keys(layout.roads))ctx.fillRect(...key.split(',').map(Number),1,1)
+ for(const o of layout.items){
+  ctx.fillStyle=B[o.id].resident?(covered.has(o.x+','+o.y)?'#388465':'#b45635'):'#c79238'
+  ctx.fillRect(o.x+.1,o.y+.1,o.w-.2,o.h-.2)
+  if(!B[o.id].resident){
+   ctx.fillStyle='#3a311b';ctx.font='bold 1.3px Arial';ctx.textAlign='center'
+   ctx.fillText(display(B[o.id]).slice(0,2),o.x+o.w/2,o.y+o.h/2+.45,o.w-.3)
+  }
+ }
+}

@@ -4,6 +4,7 @@ import data from '../client/data.json' with {type:'json'}
 import {traceRoute, xy, sample} from '../client/engine.mjs'
 import {albionSample, readTerrain, upgrade, unlock} from '../client/drainage.mjs'
 
+import {metrics,guards,score,optimize} from '../client/optimizer.mjs'
 import {district,inspectInfrastructure} from '../client/infrastructure.mjs'
 
 export const {buildings,technologies}=data
@@ -13,7 +14,15 @@ const item=z.strictObject({id:z.int().positive(),...point,w:z.int().positive().o
 const cell=z.string().regex(/^(?:0|-?[1-9]\d{0,4}),(?:0|-?[1-9]\d{0,4})$/)
 const terrain=z.record(cell,z.literal(true))
 export const province=z.enum(['Roman','Celtic','Egyptian'])
+export const settings=z.strictObject({
+  region:province,home:z.int().positive(),width:z.int().min(8).max(128),height:z.int().min(8).max(128),
+  tolerance:z.number().min(0).max(100).default(10),populationFirst:z.boolean().default(true),
+  required:z.array(z.int().positive()).max(352).default([]),
+  priorities:z.array(z.enum(metrics)).min(1).max(7).default(metrics.slice(0,4)),
+  allowNegative:z.array(z.enum(guards)).max(3).default([])
+})
 export const layout=z.strictObject({
+  objective:settings.optional(),
   name:z.string().max(120).optional(),sampleTitle:z.string().optional(),scopeVersion:z.literal(2).optional(),
   region:province,coverage:z.enum(['radius','road','connected']).default('radius'),
   operational:z.boolean().default(true),roadCost:z.enum(['weighted','uniform']).default('weighted'),
@@ -130,6 +139,13 @@ export function evaluate(raw,required,detail=false,paths=false){
   return {region:plan.region,mode:plan.coverage,required:objective??null,homes,matched,dryMatched,
     fraction:homes?matched/homes:0,operational:plan.operational,roadCost:plan.roadCost,operationalMatched,
     ...diagnostics(result.state),
+    ...(plan.objective?{objectiveScore:score(plan,buildings,plan.objective,result)}:{}),
     bySourceType:[...result.types.values()].map(t=>({id:t.d.id,count:t.list.length,homes:t.hits.size})),
     ...(detail?{perHome}:{})}
+}
+
+export function generate({objective,road,coverage,roadCost,tech}){
+  const q=settings.parse(objective)
+  const base=normalize({region:q.region,items:[],tech,coverage,roadCost})
+  return optimize(buildings,q,{road:road??'Paved Road',tech:base.tech,coverage:base.coverage,roadCost:base.roadCost})
 }

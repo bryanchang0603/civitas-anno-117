@@ -10,13 +10,13 @@ const bakery={id:3174,x:5,y:0}
 const near={region:'Roman',operational:false,items:[home,bakery]}
 const far={...near,items:[home,{...bakery,x:30}]}
 
-test('stdio handshake, discovery, all six tools, and recovery after rejected input',async t=>{
+test('stdio handshake, discovery, all seven tools, and recovery after rejected input',async t=>{
  const client=new Client({name:'civitas-tests',version:'1.0.0'})
  const transport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('server.mjs',import.meta.url))]})
  await client.connect(transport)
  t.after(()=>client.close())
  const {tools}=await client.listTools()
- assert.equal(tools.length,6)
+ assert.equal(tools.length,7)
  assert.ok(tools.every(tool=>tool.annotations.readOnlyHint))
  async function call(name,args){
    const result=await client.callTool({name,arguments:args})
@@ -24,6 +24,10 @@ test('stdio handshake, discovery, all six tools, and recovery after rejected inp
    assert.deepEqual(result.structuredContent,JSON.parse(result.content[0].text))
    return result.structuredContent
  }
+ const opt=await call('optimize_layout',{objective:{region:'Roman',home:3087,width:30,height:24,required:[3174,3527]}})
+ assert.ok(opt.stats.passes&&opt.stats.covered>0)
+ assert.deepEqual((await call('analyze_layout',{layout:opt.layout})).objectiveScore,opt.stats)
+ assert.ok((await call('validate_layout',{layout:opt.layout})).checks.passed)
  const lookup=await call('list_buildings',{region:'Roman',ids:[3174],full:true})
  assert.equal(lookup.buildings[0].name,'Bakery')
  assert.equal((await call('list_research',{})).research.length,26)

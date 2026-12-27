@@ -21,9 +21,9 @@ Use this configuration in clients supporting `mcpServers`. Replace the path with
 }
 ```
 
-The six tools are read-only. They accept JSON values, never file paths, and do not connect to a game process, private account or external API. An MCP host may send prompts, inputs and results to its model provider. Review your client’s privacy settings before sending personal layouts.
+The seven tools are read-only. They accept JSON values, never file paths, and do not connect to a game process, private account or external API. An MCP host may send prompts, inputs and results to its model provider. Review your client’s privacy settings before sending personal layouts.
 
-下列六个工具均为只读。它们接收 JSON 数据，不读取传入的文件路径，也不会连接游戏进程、私人账户或外部 API。MCP 客户端可能会将输入和结果发给模型提供商，提交个人布局前请检查客户端的隐私设置。
+下列七个工具均为只读。它们接收 JSON 数据，不读取传入的文件路径，也不会连接游戏进程、私人账户或外部 API。MCP 客户端可能会将输入和结果发给模型提供商，提交个人布局前请检查客户端的隐私设置。
 
 | Tool | Arguments | Result / 返回内容 |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ The six tools are read-only. They accept JSON values, never file paths, and do n
 | `example_layout` | `region` = `Roman` or `Celtic` | Editable example in `layout`. 可编辑的样例布局 |
 | `validate_layout` | `layout` | Rejects invalid geometry, reports flooding and channel capacity. 检查重叠、积水和水闸容量 |
 | `analyze_layout` | `layout`, optional `required`, `detail` | Coverage, road isolation and per-home gaps. 覆盖、路网及逐户缺项 |
+| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
 | `compare_layouts` | `layouts` (2–8), optional `required` | Scores in input order, with deltas from candidate 0. 按输入顺序返回各方案与首个方案的差异 |
 
 ## Example tool arguments · 调用参数示例
@@ -92,3 +93,39 @@ Limits include 4,000 buildings, 35,000 road tiles, 60,000 marsh tiles, 500 gates
 **约束条件。** 几何错误会导致请求失败。其他情况下，验证、分析和逐项比较均返回 `checks.roads`、`checks.drainage` 及两项均通过的 `checks.passed`。通路只检查道路是否与建筑相邻，不模拟劳动力、物资、仓库或港口。普通建筑被淹、渠道未连水闸、超出容量或未研究排水即设置设施，都会导致排水检查失败。其他区域仍独立计分。可通过 `drainage.networks` 查看各水系的水闸、有效渠长、总渠长和容量。规划器按每座水闸 75 格、升级后 155 格估算，优先供应近端渠道，排水半径为 8 格。海岸槽位、特殊沼泽产业和超载顺序需在游戏内核实。
 
 [Ubisoft’s road access guide](https://www.anno-union.com/getting-started-in-anno-117-pax-romana/) and [Albion devblog](https://www.anno-union.com/devblog-albion-celtic-deities-marshland-and-ponies/) explain the general mechanics. The test suite compares the planner with an independent shortest-path implementation. Numerical agreement verifies the implementation, not exact in-game behavior.
+
+## optimize_layout
+
+Try the following arguments with the local MCP server. The example requests a Bakery and a Market in Latium, with automatic safety support. The response includes a planner-compatible `layout`, `stats`, the number of trials analyzed and the coordinates of covered homes. On failure `layout` and `stats` are null and `reason` explains the search outcome. Failure does not prove infeasibility.
+
+将以下参数传给本地 MCP 服务器，可在拉丁姆生成包含面包房和市场的布局。系统会按需加入辅助设施。返回结果包括可导入网页的 `layout`、统计数据 `stats`、已分析的方案数和已覆盖住所坐标。若未找到方案，前两项为空，并通过 `reason` 说明原因。搜索失败不代表不存在可行解。
+
+```json
+{
+  "objective": {
+    "region": "Roman", "home": 3142, "width": 36, "height": 28,
+    "required": [3174, 3527], "tolerance": 10,
+    "allowNegative": [], "populationFirst": true,
+    "priorities": ["Belief", "Knowledge", "Money", "Labor"]
+  },
+  "coverage": "radius", "road": "Paved Road", "roadCost": "weighted", "tech": []
+}
+```
+
+**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 128, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground. It tests different street grids, building rotations, repeated blocks and sources. The search is deterministic and bounded. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
+
+**Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. In this automatic mode each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
+
+**Ranking.** By default maximize covered population, then compare district totals for the selected priorities in order. Switch `populationFirst` to false to put the ordered priorities first. Use `Belief` for faith, `Knowledge`, `Money` for revenue, and `Labor` for gross workforce. You can also prioritize `Health`, `FireSafety` and `Happiness`. Each of these last three must be strictly positive at every home unless its key appears in `allowNegative`. For example, `["FireSafety"]` permits zero and negative fire safety while enforcing both other safeguards. A household that misses the coverage target still has to meet the safeguards.
+
+**Rechecking.** The layout stores its objective. Use `analyze_layout` or `compare_layouts` with the generated layout to read `objectiveScore` after edits. Standard `matched` counts residences and uses the separate top-level `required` argument. In `objectiveScore`, `covered`, `missed` and `people` count estimated residents. Check `passes`, `minimum`, `violations`, `missing`, `fits` and infrastructure checks before using a result. Only compare scores that share the same objective.
+
+**Assumptions.** The [residence profiles](../client/profiles.mjs) estimate the contribution of regular goods under full supply. Item-only goods and building needs are excluded from that baseline. Reached building effects are then applied once per distinct effect GUID per residence. Labor is population multiplied by the residence class workforce factor, before jobs and rounded to two decimal places. Revenue is gross. Advisor effects and incomplete delivery are not modeled. See [data provenance](../NOTICE.md) and [Ubisoft’s discussion of attributes and building buffs](https://www.anno-union.com/devblog-attributes-buff-buildings/).
+
+**地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 128 的整数，左上角为 (0, 0)。优化器在新建实地上尝试多种路网、朝向、建筑组合及重复街区。搜索次数有限，不保留原地形，也不模拟农田、纪念建筑、神祇限制或物流，无法保证全局最优。
+
+**覆盖口径。** 所有必选建筑均须出现，住所须同时受每种必选建筑影响才算覆盖，负面影响也计入。留空时，候选范围包括当前研究下能影响该阶层的全部生产和服务建筑。自动模式要求每个已选目标在该住所获得建筑提供的正向加成。系统可自动增设辅助设施。容差按未完全覆盖的人口比例计算，同一居民即使缺少多项也只计算一次。仅返回人口及覆盖人口均大于零的方案。
+
+**排序与底线。** 默认先最大化覆盖人口，再按优先级逐项比较全区总值。将 `populationFirst` 设为 false 可优先比较属性。信仰、知识、收入和劳动力分别对应 `Belief`、`Knowledge`、`Money` 和 `Labor`。健康度、消防安全和幸福度也可参与排序。默认每户的这三项都必须大于零，例外项写入 `allowNegative`。例如 `["FireSafety"]` 只允许消防安全为零或负数。未完全覆盖的住所同样受此约束。
+
+**复核与估算。** 将带有目标的布局传给 `analyze_layout` 或 `compare_layouts` 可读取 `objectiveScore`。常规的 `matched` 统计住所，目标中的 `covered`、`missed` 和 `people` 统计预计人口。修改布局后请检查 `passes`、各项最低值、违规户数、缺失建筑、地块边界和基础设施。普通商品按全部供应估算，不含物品专属需求与建筑需求。建筑效果按每座住所、每个效果 GUID 只计算一次。劳动力按各阶层人口乘以对应系数计算，保留两位小数，未扣除用工。收入未扣除成本，不计顾问或供应不足的影响。
