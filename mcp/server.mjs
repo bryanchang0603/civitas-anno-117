@@ -1,0 +1,48 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'
+import {z} from 'zod'
+import {buildings,technologies,province,layout,goals,sampleFor,validate,evaluate} from './model.mjs'
+
+const server=new McpServer({name:'civitas-anno-117',version:'0.1.0'})
+function register(name,description,inputSchema,run){
+  server.registerTool(name,{description,inputSchema,
+    annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
+  async args=>{
+    try{
+      const result=run(args)
+      const text=JSON.stringify(result)
+      if(Buffer.byteLength(text)>768*1024)throw Error('Output too large. Reduce page size or turn off per-home details.')
+      return {content:[{type:'text',text}],structuredContent:result}
+    }catch(error){
+      return {isError:true,content:[{type:'text',text:error.message.slice(0,800)}]}
+    }
+  })
+}
+register('list_buildings','Search or page through the catalog. IDs are the game GUIDs. Set full=true for effects and targets.',{
+  region:province.optional(),query:z.string().max(100).optional(),ids:z.array(z.int().positive()).max(50).optional(),
+  offset:z.int().nonnegative().default(0),limit:z.int().min(1).max(50).default(20),full:z.boolean().default(false)
+},({region,ids,query='',offset,limit,full})=>{
+  const rows=Object.values(buildings).filter(d=>(!region||d.regions.includes(region))&&(!ids||ids.includes(d.id))&&
+    [d.id,d.name,d.category,d.group,d.catalog?.product].join(' ').toLowerCase().includes(query.toLowerCase()))
+  return {total:rows.length,buildings:rows.slice(offset,offset+limit).map(d=>full?d:{
+    id:d.id,name:d.name,regions:d.regions,group:d.group,w:d.w,h:d.h,scope:d.scope,range:d.range})}
+})
+register('list_research','List research keys and affected building IDs for layout.tech.',{region:province.optional()},({region})=>({
+  research:Object.values(technologies).map(t=>({name:t.name,description:t.desc,
+    ids:t.buildings.filter(id=>!region||buildings[id].regions.includes(region))})).filter(t=>t.ids.length)
+}))
+register('example_layout','Return a ready-to-edit example as a layout object.',{
+  region:z.enum(['Roman','Celtic']).default('Roman')
+},({region})=>({layout:sampleFor(region)}))
+register('validate_layout','Check province, footprints, roads, research and drainage. Flood risks are warnings.',{layout},
+  args=>validate(args.layout))
+register('analyze_layout','Evaluate potential coverage. Counts negative effects too. Set detail=true for source distances and unmet goals.',
+  {layout,required:goals,detail:z.boolean().default(false)},args=>evaluate(args.layout,args.required,args.detail))
+register('compare_layouts','Evaluate 2–8 alternative layouts against one objective. Returns scores and deltas from the first in input order.',
+  {layouts:z.array(layout).min(2).max(8),required:goals},({layouts,required})=>{
+    const results=layouts.map(p=>evaluate(p,required))
+    return {candidates:results.map((r,index)=>({index,homes:r.homes,matched:r.matched,dryMatched:r.dryMatched,
+      fraction:r.fraction,deltaMatched:r.matched-results[0].matched,deltaFraction:r.fraction-results[0].fraction,
+      isolated:r.isolatedItems.length,flooded:r.floodedItems.length}))}
+  })
+await server.connect(new StdioServerTransport())

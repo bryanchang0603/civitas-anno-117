@@ -1,0 +1,53 @@
+# Civitas · Anno 117 City Planner
+
+[English](#english) · [简体中文](#简体中文) · [MCP reference / 接口文档](docs/MCP.md)
+
+## English
+
+Civitas is a community layout planner for *Anno 117: Pax Romana*. Draw roads, place residences and check which production buildings and services reach each home in Latium, Albion or Aegyptus. The planner includes 352 building records, 14 residence classes, 26 research entries and a 12-language interface. **This is an AI-assisted project.** OpenAI Codex helped develop the planner, its tests, translations, documentation and MCP integration.
+
+**Run locally.** Install Node.js 22.14 or later. Run these commands and open [the local planner](http://127.0.0.1:4173). The browser keeps one active layout. Export JSON before replacing it to preserve an editable copy.
+
+```sh
+git clone https://github.com/bryanchang0603/civitas-anno-117.git
+cd civitas-anno-117
+npm ci
+npm start
+```
+
+**Plan a district.** Select a province, drag a row of residences, then choose a production building in Coverage. Click a residence for its individual sources or use Compare production to find homes reached by every selected type. In Albion, mark marsh and place sluice gates and channels. Public builds use text markers by default. To add your own artwork, open Game icons and select local images or your installation’s `maindata/ui.rda`. These files stay on your device. The public project contains no game archives, private backups or hosted account service.
+
+**Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. The planner estimates potential coverage for operating buildings and excludes advisor effects, supply simulation and stacked attribute totals. Verify patch-specific behavior in game.
+
+**Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
+
+**Contribute.** Anyone can clone, fetch, pull, fork, create branches locally or in a fork, and open pull requests against `main`. Fork the project, create a topic branch, run the tests, push to your fork and open a PR explaining the change and how you tested it. Direct pushes to branches in this repository require write permission. Please keep game archives, personal files and credentials out of commits.
+
+**Review policy.** Changes to protected `main` require a pull request approved by [@bryanchang0603](https://github.com/bryanchang0603), the sole required reviewer for every file under [CODEOWNERS](.github/CODEOWNERS). Other reviews are welcome but cannot replace that approval. Changes to reviewed code invalidate the prior approval. The rule applies to administrators and blocks direct pushes, force pushes and branch deletion. GitHub prohibits self-approval, so a different account must author PRs for the owner to approve. See [GitHub’s review rules](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews).
+
+**Credits and licensing.** Original project code is available under [MIT](LICENSE). Civitas builds on [Taludas’s Anno 117 Layout Tool](https://github.com/Taludas/Anno-117-Layout-Tool/tree/fddaff6c7134fb6dc0e94ce2ab67e1c3c1cdde63). Third-party licenses and rights in game content remain with their respective owners. See [Notices](NOTICE.md). Civitas is an unofficial fan project unaffiliated with Ubisoft.
+
+## 简体中文
+
+Civitas 是一款面向《纪元 117：罗马和平》的社区城市布局规划器。你可以在拉丁姆、阿尔比恩和埃古普托斯铺设道路、放置住所，并逐户查看生产建筑和公共服务的覆盖情况。当前版本收录了 352 条建筑记录、14 个居民阶层和 26 项研究，界面支持 12 种语言。**本项目由人工智能辅助开发。** OpenAI Codex 参与了规划器、测试、翻译、文档及 MCP 接口的开发。
+
+**本地运行。** 安装 Node.js 22.14 或更高版本，执行以下命令，然后打开[本地规划器](http://127.0.0.1:4173)。浏览器会保留一份当前布局。如果希望保留多个可编辑版本，请在替换布局前导出 JSON 文件。
+
+```sh
+git clone https://github.com/bryanchang0603/civitas-anno-117.git
+cd civitas-anno-117
+npm ci
+npm start
+```
+
+**规划城区。** 选择行省，拖动放置一排住所，再从覆盖分析面板选择生产建筑。点击住所即可查看具体效果来源，使用生产覆盖对比功能可找出同时受到所有选定类型影响的住所。在阿尔比恩，可以标记沼泽、放置水闸并铺设排水渠。公开版默认使用文字标记。你可以通过游戏图标菜单导入本地图片或游戏安装目录中的 `maindata/ui.rda`。这些文件只保存在你的设备上，公开仓库不包含游戏资源包、私人备份或托管版的账户服务。
+
+**理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。规划器假设建筑正常运作，暂不模拟顾问效果、物资供应和属性叠加总值。涉及特定游戏版本的行为，请在游戏内核实。
+
+**开发优化器。** 完成依赖安装后，在另一个终端执行 `npm run example`。示例会启动本地模型上下文协议（MCP）服务器，使用与网页相同的计算引擎比较三个面包房位置。你可以自行生成候选布局，比较覆盖率、未满足的覆盖目标、道路连接和积水风险。[MCP 接口文档](docs/MCP.md)提供客户端配置、请求格式和规模限制。执行 `npm test` 可运行规划器和协议测试，执行 `npm run build` 可在 `dist/` 生成静态网站。
+
+**参与贡献。** 任何人都可以克隆仓库、拉取更新、创建分叉，在本地或自己的分叉中创建分支，并向 `main` 提交拉取请求（PR）。建议先 Fork 项目，在独立分支中完成修改并运行测试，再推送至自己的分叉。提交 PR 时请说明改动和验证方式。直接向原仓库推送分支需要写入权限。请勿提交游戏资源包、个人文件或访问凭据。
+
+**审核规则。** 受保护的 `main` 分支只能通过审核后的 PR 更新。[CODEOWNERS](.github/CODEOWNERS) 将 [@bryanchang0603](https://github.com/bryanchang0603) 指定为所有文件唯一的必需审批人。欢迎其他人参与评审，但其意见无法替代仓库所有者的批准。已审代码发生修改后需要重新批准。该规则同样适用于管理员，禁止直接推送、强制推送和删除主分支。由于 GitHub 不允许作者批准自己的 PR，需要由其他账号发起 PR，再由仓库所有者审批。详见 [GitHub 审核规则](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)。
+
+**致谢与许可。** 项目原创代码采用 [MIT 许可证](LICENSE)。本项目基于 [Taludas 的 Anno 117 Layout Tool](https://github.com/Taludas/Anno-117-Layout-Tool/tree/fddaff6c7134fb6dc0e94ce2ab67e1c3c1cdde63) 的部分成果开发。第三方组件及游戏内容的相关权利归各自权利人所有，详见[许可声明](NOTICE.md)。Civitas 是独立社区项目，与育碧没有隶属关系。

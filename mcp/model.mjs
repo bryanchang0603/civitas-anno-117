@@ -1,0 +1,107 @@
+// Protocol-independent API. Reuse the web planner's engine, including research exceptions.
+import {z} from 'zod'
+import data from '../client/data.json' with {type:'json'}
+import {analyze, xy, sample} from '../client/engine.mjs'
+import {albionSample, readTerrain, drainage, streets, upgrade, unlock} from '../client/drainage.mjs'
+
+export const {buildings,technologies}=data
+const coord=z.int().min(-99999).max(99999)
+const point={x:coord,y:coord}
+const item=z.strictObject({id:z.int().positive(),...point,w:z.int().positive().optional(),h:z.int().positive().optional(),rotated:z.boolean().optional()})
+const cell=z.string().regex(/^(?:0|-?[1-9]\d{0,4}),(?:0|-?[1-9]\d{0,4})$/)
+const terrain=z.record(cell,z.literal(true))
+export const province=z.enum(['Roman','Celtic','Egyptian'])
+export const layout=z.strictObject({
+  name:z.string().max(120).optional(),sampleTitle:z.string().optional(),scopeVersion:z.literal(2).optional(),
+  region:province,coverage:z.enum(['radius','road','connected']).default('radius'),
+  items:z.array(item).max(4000),tech:z.array(z.enum(Object.keys(technologies))).max(26).default([]),
+  roads:z.record(cell,z.enum(['Dirt Road','Paved Road','Marble Road','Marsh Walkway'])).default({}),
+  marsh:terrain.optional(),channels:terrain.optional(),
+  gates:z.array(z.strictObject({...point,id:z.literal(9035).optional(),w:z.literal(3).optional(),h:z.literal(3).optional()})).max(500).optional()
+})
+export const goals=z.array(z.int().positive()).min(1).max(40).optional().describe('Unique production or service GUIDs that must all reach a home. Omit for any production effect.')
+export const sampleFor=region=>region==='Celtic'?albionSample():sample(buildings)
+
+function normalize(raw){
+  const plan=layout.parse(raw)
+  const {region,tech,roads,items}=plan
+  if(new Set(tech).size!==tech.length)throw Error('Duplicate technology')
+  if(tech.includes(upgrade)&&!tech.includes(unlock))throw Error('Raising Sluices requires Marsh Drainage')
+  for(const key of tech){
+    if(!technologies[key].buildings.some(id=>buildings[id].regions.includes(region)))throw Error('Technology outside province: '+key)
+  }
+  if(Object.keys(roads).length>35000)throw Error('Road limit is 35000')
+  const available=new Set(Object.values(buildings).filter(b=>b.group==='Roads'&&b.regions.includes(region)).map(b=>b.name))
+  for(const [key,road] of Object.entries(roads))if(!available.has(road))throw Error('Road outside province at '+key)
+  if(region!=='Celtic'&&(plan.gates?.length||Object.keys(plan.channels||{}).length||Object.keys(plan.marsh||{}).length))throw Error('Drainage requires Albion')
+  const base={region,roads}
+  try{readTerrain(plan,base)}catch{throw Error('Invalid marsh, channel or gate geometry')}
+  const occupied=new Set(Object.keys(roads).concat(Object.keys(base.channels||{})))
+  function occupy({x,y,w,h}){
+    for(let u=x;u<x+w;u++)for(let v=y;v<y+h;v++){
+      const k=xy(u,v)
+      if(occupied.has(k))throw Error('Footprint collision at '+k)
+      occupied.add(k)
+    }
+  }
+  for(const g of base.gates||[])occupy(g)
+  const placed=items.map(({id,x,y,w,h,rotated},i)=>{
+    const d=buildings[id]
+    if(!d?.regions.includes(region)||['Roads','Drainage'].includes(d.group))throw Error('Invalid building at item '+i)
+    if((w===undefined)!==(h===undefined))throw Error('Supply both w and h or neither for item '+i)
+    const swap=rotated??(w===d.h&&h===d.w)
+    const o={id,x,y,w:swap?d.h:d.w,h:swap?d.w:d.h}
+    if(w!==undefined&&(w!==o.w||h!==o.h))throw Error('Invalid dimensions at item '+i)
+    occupy(o)
+    return o
+  })
+  return {...plan,...base,items:placed}
+}
+
+export function validate(raw){
+  const plan=normalize(raw)
+  const water=drainage(plan)
+  return {validGeometry:true,buildings:plan.items.length,roads:Object.keys(plan.roads).length,
+    drainage:water?{active:water.active.size,capacity:water.capacity,overCapacity:water.excess,
+      disconnected:water.disconnected,wet:water.wetCount,floodedItems:plan.items.flatMap((o,i)=>water.atRisk.has(o)?[i]:[])}:null}
+}
+
+export function evaluate(raw,required,detail=false){
+  const plan=normalize(raw)
+  const objective=goals.parse(required)
+  if(objective){
+    if(new Set(objective).size!==objective.length)throw Error('Duplicate required GUID')
+    for(const id of objective){
+      const d=buildings[id]
+      if(!d?.regions.includes(plan.region)||!['Production','Services'].includes(d.group))throw Error('Invalid source GUID: '+id)
+    }
+  }
+  const homes=plan.items.filter(o=>buildings[o.id].group==='Homes').length
+  const sources=plan.items.length-homes
+  if(sources*(homes+Object.keys(plan.roads).length)>2_000_000)throw Error('Split this layout into smaller districts for analysis')
+  const water=drainage(plan)
+  const result=analyze({...plan,roads:streets(plan,water)},buildings)
+  const indices=new Map(plan.items.map((o,i)=>[o,i]))
+  let matched=0, dryMatched=0
+  const perHome=[]
+  for(const home of result.houses){
+    const reached=result.incoming.get(home)
+    const ids=new Set(reached.map(({s})=>s.d.id))
+    const covered=objective?objective.every(id=>ids.has(id)):reached.some(({s})=>s.d.group==='Production')
+    if(covered){
+      matched++
+      if(!water?.atRisk.has(home))dryMatched++
+    }
+    if(detail)perHome.push({item:indices.get(home),covered,flooded:!!water?.atRisk.has(home),
+      sources:[...ids],missing:objective?.filter(id=>!ids.has(id))??[],
+      effects:reached.map(({s,layer,dist,applied})=>({item:indices.get(s.o),distance:dist,range:layer.r,
+        scope:layer.estimate?'roadEstimate':layer.road?'StreetDistance':'Radius',fallback:layer.fallback,
+        effectIds:applied.map(f=>f.id)}))})
+  }
+  return {region:plan.region,mode:plan.coverage,required:objective??null,homes,matched,dryMatched,
+    fraction:homes?matched/homes:0,roadNetworks:result.net.count,
+    isolatedItems:plan.items.flatMap((o,i)=>result.links.get(o).size?[]:[i]),
+    floodedItems:plan.items.flatMap((o,i)=>water?.atRisk.has(o)?[i]:[]),
+    bySourceType:[...result.types.values()].map(t=>({id:t.d.id,count:t.list.length,homes:t.hits.size})),
+    ...(detail?{perHome}:{})}
+}

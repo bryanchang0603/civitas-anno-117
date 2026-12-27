@@ -1,0 +1,14 @@
+node_modules/
+dist/
+__pycache__/
+*.rda
+*.dds
+*.db
+.env*
+*.pem
+*.key
+.DS_Store
+client/icons/
+client/art/
+*.a117l
+*.log
