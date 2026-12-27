@@ -66,7 +66,15 @@ export function score(plan,B,raw,analysis=district(plan,B)){
 }
 
 export function evaluateTrial(plan,B,q,a=district(plan,B)){
- if(!a.state.checks.passed||!a.houses.length)return null
+ if(!a.houses.length)return null
+ if(q.buildRules&&a.state.rules?.failedUpgrades){
+  // Failed upgrades never consume the coverage allowance. Leave the plot
+  // empty, then check service paths again on the actual retained layout.
+  const items=plan.items.filter(o=>o.id!==q.home||!a.state.rules.stages.get(o)?.some(t=>!t.met))
+  if(items.length>=plan.items.length)return null
+  return evaluateTrial({...plan,items},B,q)
+ }
+ if(!a.state.checks.passed)return null
  const base=residenceBase(q)
  const rows=a.houses.map(home=>household(home,a,q,base))
  const {kept,reason}=retain(rows,q)
@@ -74,5 +82,10 @@ export function evaluateTrial(plan,B,q,a=district(plan,B)){
  const stats=summarize(kept,q)
  const homes=new Set(kept.map(row=>row.home))
  const layout={...plan,items:plan.items.filter(o=>o.id!==q.home||homes.has(o))}
+ if(q.buildRules){
+  const actual=district(layout,B),verified=score(layout,B,q,actual)
+  if(!verified.passes||actual.net.count!==1)return null
+  return {stats:verified,layout,sources:actual.sources.length,coveredKeys:actual.houses.filter(h=>household(h,actual,q,base).covered).map(h=>xy(h.x,h.y))}
+ }
  return {stats,layout,sources:a.sources.length,coveredKeys:kept.filter(row=>row.covered).map(r=>xy(r.home.x,r.home.y))}
 }

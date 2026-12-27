@@ -1,3 +1,4 @@
+import {equip} from './rules/construction.mjs'
 // Compatibility exports for the original editor, external solvers and MCP.
 export {guards,metrics,objective} from './search/objective.mjs'
 export {eligible} from './search/effects.mjs'
@@ -47,6 +48,7 @@ export function createSearch(B,raw,options={},clock=()=>performance.now()){
    if(!plan)return true
   }else if(extend&&result.layout&&(t-rounds)%4!==3)plan=neighbor(result.layout,q,choices,random)
   if(!plan)plan=generateTrial(q,choices,t,base,extend?random:null)
+  if(q.buildRules&&(strategy!=='moveOnly'||t<rounds))plan=equip(plan,B,q,choices)
   if(plan&&withinLimits(plan,q)){
    const trial=evaluateTrial(plan,B,q)
    if(trial){

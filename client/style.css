@@ -323,3 +323,26 @@ details.needGroup{margin:0 0 5px}
  .districtReport table{font-size:13px}
  .districtReport th,.districtReport td{padding:6px}
 }
+
+/* Existing layouts use their saved objective, independent of the new-lot form. */
+.rebuildActions{padding:10px 12px 1px;background:var(--tint);border:1px solid #cbdacb;border-radius:9px;margin:10px 0 0}
+#improveCurrent{color:var(--green);padding:3px 0 3px;font-weight:700;white-space:normal;text-align:left}
+#optimizer .rebuildActions p{color:#496051}
+.alnsReport{font-variant-numeric:tabular-nums}
+.alnsReport .spread:has(small){border-top:1px solid #ced7c8;margin-top:8px;padding-top:6px}
+#optimizer .alnsReport small{margin:0}
+#proposal .lotPreview:has(.alnsReport){justify-content:flex-start}
+#proposal .lotPreview:has(.alnsReport) canvas{max-height:39dvh}
+.ruleCard,.ruleSettings{background:#f5f6ec;border-radius:9px;border:1px solid #d2dac9;margin:5px 0 12px;padding:9px 11px;color:#29483d;font-size:12px}
+.ruleCard summary,.ruleSettings summary{cursor:pointer;line-height:1.45;font-weight:700}
+.ruleCard summary b{float:right}
+.ruleCard small,.ruleCard p,.ruleSettings p{display:block;color:#5c695e;font-size:11px;line-height:1.4;margin:8px 0 4px}
+.ruleCard .spread{font-variant-numeric:tabular-nums;margin:5px 0}
+.ruleCard .ruleWarn{color:#a23f28;font-weight:700}
+.ruleList{max-height:152px;overflow:auto}
+.ruleIssue{width:100%;border-top:1px solid #d9decc;padding:6px 2px;text-align:left;white-space:normal;display:grid;gap:2px;font-size:11px}
+.ruleIssue b{color:#913e2a}
+.ruleStage{border-left:2px solid #88a890;padding-left:8px;font-size:11px;margin:6px 0}
+.ruleSettings input[type=number]{width:100%}
+.rulePermits{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+.rulePermits input{font:inherit;width:42%;background:#fffdf5;border:1px solid #d1d7c5;border-radius:6px;padding:6px}

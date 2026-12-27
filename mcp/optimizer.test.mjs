@@ -22,7 +22,7 @@ test('all 14 classes produce legal, connected lots and portable scores',()=>{
   assert.ok(Object.values(historical.stats.minimum).every(n=>n>0))
   assert.equal(r.stats.totals.Labor,Math.round(r.stats.people*profiles[d.id].labor*100)/100)
   assert.equal(validate(r.layout).roadNetworks,1)
-  assert.equal(r.eligible,eligible(B,region,d.id).length)
+  assert.equal(r.eligible,eligible(B,region,d.id,[],r.layout.objective).length)
   assert.deepEqual(evaluate(JSON.parse(JSON.stringify(r.layout))).objectiveScore,r.stats)
  }
 })

@@ -1,3 +1,4 @@
+import {supports} from '../rules/catalog.mjs'
 // Proposal operators for annealing. No templates or incumbent from the original optimizer.
 import {mayAdd,optionalBonuses,tryBonuses,partialStart} from '../search/selection.mjs'
 import {guards} from '../search/objective.mjs'
@@ -39,7 +40,7 @@ function roster(q,pool,rng,index,bonuses){
   if(!best)break
   take(best)
  }
- return selected
+ return supports(q,selected,pool)
 }
 
 // Extra sources compete for scarce land. Prefer marginal output per tile,

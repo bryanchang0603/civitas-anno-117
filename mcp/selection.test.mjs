@@ -53,6 +53,9 @@ test('reject contradictory settings and keep old coverage defaults',()=>{
 for(const strategy of strategies){
  test(strategy+' can omit every source while enforcing guards and bans',()=>{
   const q={...base,requireBoosts:false,excluded:all,excludeNegative:true,allowOptional:true}
+  // A Plebeian cannot be upgraded if every first-tier service is banned.
+  assert.equal(generate({strategy,objective:q}).layout,null)
+  q.buildRules=false // Replay the previous, score-only control below.
   const run=patch=>generate({strategy,objective:{...q,...patch}})
   const r=run({})
   assert.ok(r.stats?.passes)

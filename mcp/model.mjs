@@ -1,9 +1,12 @@
+import {addUtilities} from '../client/rules/catalog.mjs'
+import {ruleReport} from '../client/rules/checks.mjs'
 // Protocol-independent API. Reuse the web planner's engine, including research exceptions.
 import {z} from 'zod'
 import data from '../client/data.json' with {type:'json'}
 import {traceRoute, xy, sample} from '../client/engine.mjs'
 import {albionSample, readTerrain, upgrade, unlock} from '../client/drainage.mjs'
 
+import {optimizeAlns,runAlns} from '../client/alns/solver.mjs'
 import {compactResult} from '../client/search/finish.mjs'
 import {maxSide,objective as checkObjective} from '../client/search/objective.mjs'
 import {optimizeFrontier,runFrontier} from '../client/frontier/solver.mjs'
@@ -12,13 +15,21 @@ import {metrics,guards,score,optimize,runSearch} from '../client/optimizer.mjs'
 import {district,inspectInfrastructure} from '../client/infrastructure.mjs'
 
 export const {buildings,technologies}=data
+addUtilities(buildings)
 const coord=z.int().min(-99999).max(99999)
 const point={x:coord,y:coord}
 const item=z.strictObject({id:z.int().positive(),...point,w:z.int().positive().optional(),h:z.int().positive().optional(),rotated:z.boolean().optional()})
 const cell=z.string().regex(/^(?:0|-?[1-9]\d{0,4}),(?:0|-?[1-9]\d{0,4})$/)
 const terrain=z.record(cell,z.literal(true))
 export const province=z.enum(['Roman','Celtic','Egyptian'])
+const ruleFields={
+  edgeWater:z.boolean().optional().describe('A lot boundary can supply a routed aqueduct. Defaults to true for bounded lots.'),
+  buildRules:z.boolean().optional().describe('Check storage, water and the upgrade chain. Defaults to true in the planner and MCP.'),
+  shrineLimit:z.int().min(0).max(4000).nullable().optional().describe('Remaining island shrine permits. Blank means unknown.'),
+  assumeSites:z.boolean().optional().describe('Allow sites that need a slot, fields, free area or fertility under a manual assumption.')
+}
 export const settings=z.strictObject({
+  ...ruleFields,
   region:province,home:z.int().positive(),width:z.int().min(8).max(maxSide),height:z.int().min(8).max(maxSide),
   cityLevel:z.int().min(0).max(40).default(0).describe('Island city status, fixed for this lot. 0 disables, Roman 1–40, Celtic 1–25, Egyptian 1–35.'),
   romanisation:z.enum(['Roman','Mixed','Regional']).optional().describe('Defaults to Roman in Latium, Mixed elsewhere.'),
@@ -34,6 +45,7 @@ export const settings=z.strictObject({
   allowNegative:z.array(z.enum(guards)).max(3).default([])
 })
 export const layout=z.strictObject({
+  ...ruleFields,
   objective:settings.optional(),
   name:z.string().max(120).optional(),sampleTitle:z.string().optional(),scopeVersion:z.literal(2).optional(),
   region:province,coverage:z.enum(['radius','road','connected']).default('radius'),
@@ -83,9 +95,9 @@ function normalize(raw){
   return {...plan,...base,items:placed}
 }
 
-function diagnostics(state){
+function diagnostics(state,plan){
   const {water,locked,checks,isolated,flooded,net}=state
-  return {checks,isolatedItems:isolated,floodedItems:flooded,roadNetworks:net.count,
+  return {checks,...(state.rules?{rules:ruleReport(plan,state)}:{}),isolatedItems:isolated,floodedItems:flooded,roadNetworks:net.count,
     drainage:water?{active:water.active.size,total:water.total,capacity:water.capacity,overCapacity:water.excess,
       disconnected:water.disconnected,locked,wet:water.wetCount,floodedItems:flooded,
       networks:[...water.networks.values()].filter(n=>n.gates.length).map(n=>({
@@ -96,7 +108,7 @@ function diagnostics(state){
 export function validate(raw){
   const plan=normalize(raw)
   return {validGeometry:true,buildings:plan.items.length,roads:Object.keys(plan.roads).length,
-    ...diagnostics(inspectInfrastructure(plan))}
+    ...diagnostics(plan.objective?.buildRules??plan.buildRules?district(plan,buildings).state:inspectInfrastructure(plan),plan)}
 }
 
 export function evaluate(raw,required,detail=false,paths=false){
@@ -141,7 +153,7 @@ export function evaluate(raw,required,detail=false,paths=false){
       matched++
       if(!water?.atRisk.has(home))dryMatched++
     }
-    if(detail)perHome.push({item:indices.get(home),covered,operationalCovered:eligible,roadAccess:!!result.links.get(home).size,flooded:!!water?.atRisk.has(home),
+    if(detail)perHome.push({...(result.state.rules?{upgrades:result.state.rules.stages.get(home),standard:result.state.rules.next.get(home)}:{}),item:indices.get(home),covered,operationalCovered:eligible,roadAccess:!!result.links.get(home).size,flooded:!!water?.atRisk.has(home),
       sources:[...ids],missing:objective?.filter(id=>!ids.has(id))??[],
       effects:reached.map(({s,layer,dist,applied})=>({item:indices.get(s.o),distance:dist,range:layer.r,
         scope:layer.estimate?'roadEstimate':layer.road?'StreetDistance':'Radius',fallback:layer.fallback,
@@ -151,15 +163,26 @@ export function evaluate(raw,required,detail=false,paths=false){
   }
   return {region:plan.region,mode:plan.coverage,required:objective??null,homes,matched,dryMatched,
     fraction:homes?matched/homes:0,operational:plan.operational,roadCost:plan.roadCost,operationalMatched,
-    ...diagnostics(result.state),
+    ...diagnostics(result.state,plan),
     ...(plan.objective?{objectiveScore:score(plan,buildings,plan.objective,result)}:{}),
     bySourceType:[...result.types.values()].map(t=>({id:t.d.id,count:t.list.length,homes:t.hits.size})),
     ...(detail?{perHome}:{})}
 }
 
-export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,seed,minPopulation,terrain,compactRoads=false},signal){
+export function generate({objective,current,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,seed,minPopulation,terrain,compactRoads=false},signal){
   const finish=r=>compactResult(r,buildings,{strategy,compactRoads,minPopulation})
-  const q=settings.parse(objective)
+  if(current&&strategy!=='alns')throw Error('current requires alns')
+  const q=settings.parse(objective??current?.objective)
+  q.buildRules??=true
+  if(strategy==='alns'){
+    if(minPopulation!==undefined)throw Error('minPopulation requires frontier')
+    if(current&&terrain!==undefined)throw Error('Use terrain from the current layout')
+    const start=current?normalize({...current,objective:q}):undefined
+    const base=start??normalize({region:q.region,items:[],tech,coverage,roadCost})
+    const opts={current:start,road,tech:base.tech,coverage:base.coverage,roadCost:base.roadCost,
+      seed,budgetSeconds,extraTrials,terrain,compactRoads}
+    return signal?runAlns(buildings,q,opts,()=>{},signal):optimizeAlns(buildings,q,opts)
+  }
   const base=normalize({region:q.region,items:[],tech,coverage,roadCost})
   const options={road:road??'Paved Road',tech:base.tech,coverage:base.coverage,roadCost:base.roadCost,
     budgetSeconds,extraTrials,strategy}
@@ -171,13 +194,13 @@ export function generate({objective,road,coverage,roadCost,tech,budgetSeconds,ex
     return signal?runFrontier(buildings,q,frontier,()=>{},signal).then(compact)
       :compact(optimizeFrontier(buildings,q,frontier))
   }
-  if(terrain!==undefined)throw Error('terrain requires frontier')
+  if(terrain!==undefined)throw Error('terrain requires frontier or alns')
   if(minPopulation!==undefined)throw Error('minPopulation requires frontier')
   if(strategy==='research'){
     const research={...options,seed}
     return signal?runResearch(buildings,q,research,()=>{},signal).then(finish):finish(optimizeResearch(buildings,q,research))
   }
-  if(seed!==undefined)throw Error('seed is only supported with research or frontier')
+  if(seed!==undefined)throw Error('seed is only supported with research, frontier or alns')
   if(signal)return runSearch(buildings,q,options,()=>{},signal).then(finish)
   return finish(optimize(buildings,q,options))
 }

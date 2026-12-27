@@ -22,6 +22,8 @@ export function objective(raw,B){
  const types=[...q.required,...q.excluded]
  if(new Set(types).size!==types.length||types.some(id=>!['Production','Services'].includes(B[id]?.group)||
   !B[id].regions.includes(q.region)))throw Error('Invalid building selection')
+ for(const k of ['buildRules','assumeSites','edgeWater'])if(q[k]!==undefined&&typeof q[k]!=='boolean')throw Error('Invalid building selection')
+ if(q.shrineLimit!=null&&(!Number.isInteger(q.shrineLimit)||q.shrineLimit<0||q.shrineLimit>4000))throw Error('Shrine permits')
  if(!q.priorities.length)throw Error('Choose a priority')
  return q
 }

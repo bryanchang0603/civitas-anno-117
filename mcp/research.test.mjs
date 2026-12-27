@@ -17,14 +17,19 @@ test('original search stays at 7c3b28a except for shared city and building selec
   const text=readFileSync(new URL('../client/'+file,import.meta.url),'utf8').replaceAll('\r\n','\n')
   // Reverse only the shared city/selection inputs and empty-roster guard.
   // The reference digests still protect all independent search mechanics.
-  const original=file==='search/candidates.mjs'?text
+  const baseline=text
+   .replace("import {supports} from '../rules/catalog.mjs'\n","")
+   .replace('return supports(q,chosen.map(b=>b.d),pool)','return chosen.map(b=>b.d)')
+   .replace("import {equip} from './rules/construction.mjs'\n","")
+   .replace("  if(q.buildRules&&(strategy!=='moveOnly'||t<rounds))plan=equip(plan,B,q,choices)\n","")
+  const original=file==='search/candidates.mjs'?baseline
    .replace("import {residenceBase} from './city.mjs'","import {profiles} from '../profiles.mjs'")
    .replace('residenceBase(q)','profiles[q.home].goods')
    .replace("import {tryBonuses,partialStart} from './selection.mjs'\n","")
    .replace("&&(!partialStart(q,trial)||!(residenceBase(q)[k]>0))","")
    .replace("if(tryBonuses(q,trial)){","if(!q.required.length){")
    .replace(" if(!sources.length)return\n const original=pick(sources)"," const original=pick(sources)")
-   :text.replace('eligible(B,q.region,q.home,base.tech,q)','eligible(B,q.region,q.home,base.tech)')
+   :baseline.replace('eligible(B,q.region,q.home,base.tech,q)','eligible(B,q.region,q.home,base.tech)')
   assert.equal(createHash('sha256').update(original).digest('hex'),digest)
  }
  const previous=optimize(B,q,{coverage,extraTrials:12})

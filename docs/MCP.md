@@ -32,7 +32,7 @@ The seven tools are read-only. They accept JSON values, never file paths, and do
 | `example_layout` | `region` = `Roman` or `Celtic` | Editable example in `layout`. 可编辑的样例布局 |
 | `validate_layout` | `layout` | Rejects invalid geometry, reports flooding and channel capacity. 检查重叠、积水和水闸容量 |
 | `analyze_layout` | `layout`, optional `required`, `detail` | Coverage, road isolation and per-home gaps. 覆盖、路网及逐户缺项 |
-| `optimize_layout` | `objective`, optional `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy`, `seed`, `minPopulation`, `terrain` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
+| `optimize_layout` | `objective` or saved `current` for ALNS, optional `compactRoads`, `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy`, `seed`, `minPopulation`, `terrain` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
 | `compare_layouts` | `layouts` (2–8), optional `required` | Scores in input order, with deltas from candidate 0. 按输入顺序返回各方案与首个方案的差异 |
 
 ## Example tool arguments · 调用参数示例
@@ -136,6 +136,17 @@ For compatibility the defaults in MCP and older plans are `excluded: []`, `requi
 
 **City status.** Set `objective.cityLevel` to 0 for no modifier (default), 1–40 in Latium, 1–25 in Albion or 1–35 in Aegyptus. `objective.cityImpact` accepts 70, 100 (default), 125 or 150 for Easy, Normal, Advanced and Hard. `objective.romanisation` accepts `Roman`, `Mixed` or `Regional`. Latium always uses Roman and the other provinces default to Mixed. These settings apply to every optimizer and are saved in the returned objective. At positive levels, `stats.city` gives the active profile, population threshold and effects per home.
 
+**Adaptive reconstruction.** Pass an exported plan as `current` for a saved lot. Its objective supplies the defaults. An explicit `objective` replaces the saved one. Keep the same province, single residence class and one connected street network. For a new lot omit `current` and provide an objective. Use `search.before`, `search.after`, `search.repairedInput` and `search.operators` to distinguish initial infrastructure changes, accepted improvements and optional cleanup.
+
+```js
+const args = {strategy: "alns", current: savedPlan, seed: 117, extraTrials: 192, compactRoads: true}
+const result = await client.callTool({name: "optimize_layout", arguments: args})
+```
+
+**Building requirements.** The web interface and MCP use `buildRules: true` by default. Use `objective.edgeWater: false` to disable off-lot aqueduct supply, `objective.shrineLimit` for a shared count and `objective.assumeSites: true` to allow special sites. Without a bounded objective, provide actual water sources. Use `rules.issues`, `rules.verifyOnIsland`, `rules.networks` and `rules.routes` from validation. With `detail: true`, analysis includes per-home `upgrades` and `standard`. Historical experiments can explicitly use `buildRules: false` for the old scoring rules. Reopening a plan in the planner restores the checks.
+
+**街区重建与建筑条件。** 调用 `optimize_layout` 时，将 `strategy` 设为 `alns`，并在 `current` 中放入已导出的布局。新地块只需提供 `objective`。默认检查仓库、供水和逐级升级条件。将 `objective.edgeWater` 设为 false 可禁用边缘供水，`shrineLimit` 指定可用神龛许可数，`assumeSites` 允许假设具备特殊地形。查看 `rules.issues`、`rules.routes` 和 `rules.verifyOnIsland` 核实违规项目、规划水道及需在岛上确认的条件。
+
 **Population and income.** Use `strategy: "frontier"` to compare total population against gross income. This overrides `priorities` and `populationFirst` and keeps tolerance, the safety checks and the mandatory building list. In automatic mode with `requireBoosts: true` a covered home must receive positive building contributions to both population and income. Ordinary goods remain constant per home. Public services and production count once per distinct effect at each home.
 
 ```json
@@ -155,27 +166,27 @@ For compatibility the defaults in MCP and older plans are `excluded: []`, `requi
 
 The result lists non-dominated `points` and the zero-based `selectedIndex`. It includes one full `layout`, its `stats`, and a `parts` breakdown. `minPopulation` selects the highest income found at or above that floor. If the floor is too high, `layout` is null, `selectedIndex` is −1 and the points remain available. Replay the same seed and attempt budget with a different floor to select another layout. When a safety bound rules out all homes, `bound` reports the attributes, available points and required gain.
 
-Only Frontier accepts `terrain` and `minPopulation`. Terrain defaults to `dry`. Albion also accepts `marsh` and `border` with `Marsh Drainage` in `tech`. The preset assumes shoreline gate slots at the lot edge. The editor shows every solution from one run and applies the selected layout, including its actual terrain. See [the experiment](FRONTIER.md) for limitations.
+Frontier and new ALNS lots accept `terrain`. Only Frontier accepts `minPopulation`. Terrain defaults to `dry`. Albion also accepts `marsh` and `border` with `Marsh Drainage` in `tech`. The preset assumes shoreline gate slots at the lot edge. The editor shows every solution from one run and applies the selected layout, including its actual terrain. See [the experiment](FRONTIER.md) for limitations.
 
 **城市等级与帕累托前沿。** `objective.cityLevel` 默认为 0，拉丁姆、阿尔比恩和埃古普托斯的上限分别为 40、25 和 35。`cityImpact` 的 70、100、125、150 分别表示简单、普通、高级和困难，默认 100。`romanisation` 可选 `Roman`、`Mixed` 或 `Regional`，拉丁姆固定为罗马，另外两省默认混合。以上设置适用于所有算法，城市等级在搜索中保持不变。
 
 选择 `frontier` 后，同时比较总人口和总收入，忽略原有优先顺序。返回的 `points` 按人口升序排列，`minPopulation` 指定最低人口，`selectedIndex` 指向满足下限且收入最高的已知方案。若无人达标，则返回空布局及已有分数，使用相同种子和尝试次数即可重新选择。阿尔比恩可设置 `terrain` 为陆地 `dry`、沼泽 `marsh` 或交界 `border`，后两种须在 `tech` 中提供 `Marsh Drainage`。
 
-**Budget.** Without a budget the original search makes 18–64 attempts and Research and Frontier each try up to 64. For a repeatable experiment add `"extraTrials": 128` at the top level alongside `objective` (0–10,000). For an interactive search set `"budgetSeconds": 5` (1–300) and allow enough client timeout for the request. Use only one positive budget at a time. The timer starts before construction and is checked between attempts. The last attempt, road pruning and final checks can extend the total runtime.
+**Budget.** Without a budget the original search makes 18–64 attempts and Research, Frontier and ALNS each try up to 64. For a repeatable experiment add `"extraTrials": 128` at the top level alongside `objective` (0–10,000). For an interactive search set `"budgetSeconds": 5` (1–300) and allow enough client timeout for the request. Use only one positive budget at a time. The timer starts before construction and is checked between attempts. The last attempt, road pruning and final checks can extend the total runtime.
 
 **Strategy.** The default `refine` mixes local edits and fresh grids. In automatic mode local edits can add or substitute source buildings. Use `moveOnly` to lock the completed baseline’s roads and non-residential types and counts. It stops when the baseline finds no feasible layout. Use `templates` to continue the original generator as a control.
 
-**Flexible roads.** To reproduce a research run, add `"strategy": "research", "seed": 117, "extraTrials": 128` alongside `objective` in the example above. This allows up to 192 proposals and uses the same coverage settings. Research and Frontier accept integer seeds from 1 through 2,147,483,646 and default to 117. Other strategies reject a seed. Use a fixed attempt count for replay because elapsed time varies by device.
+**Flexible roads.** To reproduce a research run, add `"strategy": "research", "seed": 117, "extraTrials": 128` alongside `objective` in the example above. This allows up to 192 proposals and uses the same coverage settings. Research, Frontier and ALNS accept integer seeds from 1 through 2,147,483,646 and default to 117. Other strategies reject a seed. Use a fixed attempt count for replay because elapsed time varies by device.
 
 **Research results.** The [independent experiment](RESEARCH.md) skips the original baseline. Its `search` includes `seed`, `acceptedLosses`, `potentialRoads` and `retainedRoads`. The road counts refer to one layout before and after pruning and are null if no layout was found. The baseline fields are null or false, with zero baseline attempts. An unsuccessful search never invokes another solver.
 
 **Progress.** The returned `search` gives `elapsedMs`, `attempts`, evaluated `trials`, `improvements`, and the attempt number of the `lastImprovement`. Check `baselineComplete` before comparing `baselineCovered` with `bestCovered` or `baselineSources` with `bestSources`. Missing results are null. With attribute-first ranking the winning layout can cover fewer people.
 
-**搜索预算与策略。** 原版默认执行 18 至 64 次基准尝试，研究版与帕累托前沿默认最多尝试 64 次。在 `objective` 同级设置 `extraTrials`（最多 10,000 次额外尝试）可复现实验，或设置包含基准在内的 `budgetSeconds`（1 至 300 秒）。两者不能同时为正数。每次尝试之间检查时间，最终评分可能稍微超时。默认 `refine` 结合局部调整与新路网，`moveOnly` 固定基准道路和非住宅建筑种类与数量，`templates` 延续原模板生成器。查看 `search.baselineComplete` 判断基准是否完成，再比较覆盖人口和建筑数量。
+**搜索预算与策略。** 原版默认执行 18 至 64 次基准尝试，研究版、帕累托前沿和 ALNS 默认最多尝试 64 次。在 `objective` 同级设置 `extraTrials`（最多 10,000 次额外尝试）可复现实验，或设置包含基准在内的 `budgetSeconds`（1 至 300 秒）。两者不能同时为正数。每次尝试之间检查时间，最终评分可能稍微超时。默认 `refine` 结合局部调整与新路网，`moveOnly` 固定基准道路和非住宅建筑种类与数量，`templates` 延续原模板生成器。查看 `search.baselineComplete` 判断基准是否完成，再比较覆盖人口和建筑数量。
 
-**自由路网。** 在上例中与 `objective` 同级加入 `"strategy": "research", "seed": 117, "extraTrials": 128`，即可独立尝试最多 192 次。研究版与帕累托前沿支持 `seed`，取值为 1 至 2,147,483,646 的整数，默认 117。固定尝试次数可复现实验结果，限时模式会受设备性能影响。研究版不运行原版基准，搜索失败时也不会调用原版。`search.acceptedLosses` 为接受主目标暂时下降的次数，`potentialRoads` 和 `retainedRoads` 分别记录同一方案精简前后的道路格数，未找到方案时两者均为空。
+**自由路网。** 在上例中与 `objective` 同级加入 `"strategy": "research", "seed": 117, "extraTrials": 128`，即可独立尝试最多 192 次。研究版、帕累托前沿和 ALNS 支持 `seed`，取值为 1 至 2,147,483,646 的整数，默认 117。固定尝试次数可复现实验结果，限时模式会受设备性能影响。研究版不运行原版基准，搜索失败时也不会调用原版。`search.acceptedLosses` 为接受主目标暂时下降的次数，`potentialRoads` 和 `retainedRoads` 分别记录同一方案精简前后的道路格数，未找到方案时两者均为空。
 
-**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 138, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground by default. Original tests different street grids, building rotations, repeated blocks and sources. Research derives candidate roads after placing buildings. Fixed attempt counts are deterministic. Time limits depend on device speed. It does not preserve existing terrain, choose crop fields, check monuments or deity limits, simulate logistics or guarantee an optimum.
+**Lot and candidates.** Use a province and a matching residence GUID. Width and height are integers from 8 to 138, with the top left at (0, 0). The search builds on a new rectangular lot with solid ground by default. Original tests different street grids, building rotations, repeated blocks and sources. Research derives candidate roads after placing buildings. Fixed attempt counts are deterministic. Time limits depend on device speed. Only ALNS can start from a saved layout and preserve its terrain. See the [limits](RECONSTRUCTION.md) on supply and special site checks. No search guarantees a global optimum.
 
 **Coverage.** Every required type must appear. A residence counts as covered when every required type reaches it, including any penalties. Without a list the search considers all production and service types with effects targeting that residence under the chosen research. With `requireBoosts: true` each selected priority must receive a positive building contribution at the home. Extra support may be added for safety. The tolerance is the maximum percentage of residents in homes missing one or more requirements. Missing multiple types counts a resident once. Only positive population solutions with some covered residents are returned.
 
@@ -187,7 +198,7 @@ Only Frontier accepts `terrain` and `minPopulation`. Terrain defaults to `dry`. 
 
 **Assumptions.** The [residence profiles](../client/profiles.mjs) estimate the contribution of regular goods under full supply. Item-only goods and building needs are excluded from that baseline. Reached building effects are then applied once per distinct effect GUID per residence. Labor is population multiplied by the residence class workforce factor, before jobs and rounded to two decimal places. Revenue is gross. Advisor effects and incomplete delivery are not modeled. See [data provenance](../NOTICE.md) and [Ubisoft’s discussion of attributes and building buffs](https://www.anno-union.com/devblog-attributes-buff-buildings/).
 
-**地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 138 的整数，左上角为 (0, 0)。优化器默认在新建的陆地上规划。原版尝试多种路网、朝向、建筑组合及重复街区，研究版先摆放建筑，再利用剩余空地生成路网。搜索次数有限，不保留原地形，也不模拟农田、纪念建筑、神祇限制或物流，无法保证全局最优。
+**地块和建筑。** 选择行省和该行省的住所 GUID。宽度和高度均为 8 至 138 的整数，左上角为 (0, 0)。优化器默认在新建的陆地上规划。原版尝试多种路网、朝向、建筑组合及重复街区，研究版先摆放建筑，再利用剩余空地生成路网。搜索次数有限，仅 ALNS 能从已有布局出发并保留原地形，仍须核实农田和实际物资供应，无法保证全局最优。
 
 **覆盖口径。** 所有必选建筑均须出现，住所须同时受每种必选建筑影响才算覆盖，负面影响也计入。留空时，候选范围包括当前研究下能影响该阶层的全部生产和服务建筑。自动模式下，只有启用 `requireBoosts` 才要求每个已选目标在该住所获得建筑提供的正向加成。系统可自动增设辅助设施。容差按未完全覆盖的人口比例计算，同一居民即使缺少多项也只计算一次。仅返回人口及覆盖人口均大于零的方案。
 

@@ -1,3 +1,4 @@
+import {supports} from '../rules/catalog.mjs'
 // Construction only. Each trial creates fresh items and roads.
 import {xy} from '../engine.mjs'
 import {initMarsh} from '../drainage.mjs'
@@ -39,7 +40,7 @@ function choose(q,pool,trial,random){
  }
  // Additional copies can extend reach but never stack the same buff at a home.
  if(trial%6===5&&chosen.length)chosen.push(chosen[trial%chosen.length])
- return chosen.map(b=>b.d)
+ return supports(q,chosen.map(b=>b.d),pool)
 }
 
 // Lay out a central avenue and an intersecting spine, then fill double rows

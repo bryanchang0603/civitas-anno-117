@@ -31,11 +31,13 @@ npm start
 
 **Choose an optimizer.** In Optimize, **Original · Independent** is the default. **Research · Flexible roads** places buildings before deriving a connected road network from the empty tiles. It uses simulated annealing, then removes roads while preserving access and effect distances. Its preview compares road tiles before and after pruning the same layout. The two searches never exchange layouts, random state or best scores. Read the [method and limitations](docs/RESEARCH.md) and [paired results](benchmarks/README.md#independent-solvers).
 
+**Rebuild a district.** Choose **ALNS · Rebuild neighborhoods** for a new lot or **Improve current layout · ALNS** for a saved optimizer plan. The [reconstruction guide](docs/RECONSTRUCTION.md) explains integer packing, strip dynamic programming and road repair. Open **Building requirements** to review warehouse access, upgrades, shrine permits and aqueducts. The lot boundary can supply water by default. Blue lines show the route to the cistern. Check the preview before applying changes.
+
 **Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits. See [larger districts](benchmarks/DENSITY.md) for the effects of increasing the search budget, changing reach and repacking homes.
 
-**Set island conditions.** City level defaults to 0 and stays fixed as the district changes. Choose your island’s status and difficulty, then select Romanisation in Albion or Egypt. The preview shows the change per home. In Albion the Pareto search offers dry land, reclaimed marsh, or both sides of a marsh boundary. Selecting a wet preset enables Marsh Drainage for the proposed plan and reserves land for sluices and channels.
+**Set island conditions.** City level defaults to 0 and stays fixed as the district changes. Choose your island’s status and difficulty, then select Romanisation in Albion or Egypt. The preview shows the change per home. In Albion the Pareto and ALNS searches offer dry land, reclaimed marsh, or both sides of a marsh boundary. Selecting a wet preset enables Marsh Drainage for the proposed plan and reserves land for sluices and channels.
 
-**Choose a search budget.** A quick run tries 18–64 templates in Original or up to 64 proposals in Research or Pareto. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. Both methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
+**Choose a search budget.** A quick run tries 18–64 templates in Original or up to 64 proposals in Research, Pareto or ALNS. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. All methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
 
 **Interpret the estimate.** The search builds a new district on solid land by default, with roads and automatic support buildings. It assumes regular goods are supplied, starts with the current province’s technology and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
 
@@ -76,11 +78,13 @@ npm start
 
 **选择优化算法。** 打开“优化”，默认使用“原版 · 独立运行”。“研究版 · 自由路网”先放置建筑，再从空地中找出连通的候选路网。模拟退火搜索结束后，系统在保留建筑通路和效果传播距离的前提下精简道路。预览中的两项道路格数表示同一方案精简前后的变化。两种算法不会互相调用，也不会共享候选布局、随机数状态或最优结果。详见[算法与限制](docs/RESEARCH.md)及[对照测试](benchmarks/README.md#independent-solvers)。
 
+**重建街区。** 新地块可选择“ALNS · 街区重建”，已有优化目标的布局可点击“优化当前布局 · ALNS”。[重建说明](docs/RECONSTRUCTION.md)介绍整数规划、条带动态规划和道路重排。展开“建筑条件”可核实仓库、住所升级、神龛许可和水道。默认允许从地块边缘引水，蓝线表示连接到蓄水池的路线。确认预览后再应用。
+
 **比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)及[大地块密度与搜索预算对比](benchmarks/DENSITY.md)。
 
-**设置岛屿条件。** 城市等级默认为 0，表示不计城市等级加成或惩罚。选择等级与难度后，还可以为阿尔比恩和埃古普托斯设置罗马化程度。优化过程中城市等级固定，预览会显示每座住所的属性变化。阿尔比恩的帕累托搜索可选择陆地、沼泽地或陆地与沼泽交界。后两项会在候选布局中启用沼泽排水研究，并为水闸和排水渠预留空间。
+**设置岛屿条件。** 城市等级默认为 0，表示不计城市等级加成或惩罚。选择等级与难度后，还可以为阿尔比恩和埃古普托斯设置罗马化程度。优化过程中城市等级固定，预览会显示每座住所的属性变化。阿尔比恩的帕累托搜索和 ALNS 均可选择陆地、沼泽地或陆地与沼泽交界。后两项会在候选布局中启用沼泽排水研究，并为水闸和排水渠预留空间。
 
-**设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版和帕累托前沿最多尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
+**设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版、帕累托前沿和 ALNS 最多尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
 
 **估算假设。** 搜索默认在新建的陆地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，初始研究沿用同一行省的选择，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
 

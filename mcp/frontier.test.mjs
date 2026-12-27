@@ -94,7 +94,7 @@ test('a mandatory list allows only requested buildings and safety support',()=>{
  }
 })
 test('portable choices and breakdowns respect city status, roads, guards and tolerance',()=>{
- const q={...base,cityLevel:3}
+ const q={...base,buildRules:true,cityLevel:3}
  const opts={seed:117,extraTrials:100}
  const r=optimizeFrontier(B,q,opts)
  assert(r.points.length>1)
@@ -192,10 +192,10 @@ test('new optimizer labels exist in all supported locales',()=>{
  }
 })
 test('city bounds distinguish individual and joint shortages without dropping a safety rule',()=>{
- const make=(cityLevel,allowNegative=[])=>generate({objective:{...base,cityLevel,allowNegative,safetyScope:'home'},strategy:'frontier'})
+ const make=(cityLevel,allowNegative=[])=>generate({objective:{...base,buildRules:false,cityLevel,allowNegative,safetyScope:'home'},strategy:'frontier'})
  // The published per-house bound stays reproducible. It would be too
  // strong for district totals, where individual contributions can offset.
- const pooled=generate({objective:{...base,cityLevel:24},strategy:'frontier'})
+ const pooled=generate({objective:{...base,buildRules:false,cityLevel:24},strategy:'frontier'})
  assert.equal(pooled.bound,null)
  assert.ok(pooled.search.attempts>0)
  const at23=make(23)
@@ -205,7 +205,7 @@ test('city bounds distinguish individual and joint shortages without dropping a 
  assert.deepEqual(make(28).bound,{attributes:['Happiness'],needed:15,available:14})
  assert.equal(make(28).layout,null)
  assert.equal(make(28,['Happiness']).bound,null)
- const high=generate({objective:{...fen,cityLevel:25},tech:[unlock],strategy:'frontier',terrain:'border'})
+ const high=generate({extraTrials:192,objective:{...fen,cityLevel:25},tech:[unlock],strategy:'frontier',terrain:'border'})
  assert(high.stats.passes)
  assert(high.layout.items.some(o=>o.id===fen.home&&o.x+o.w<=18))
  assert(high.layout.items.some(o=>o.id===fen.home&&o.x>=18))

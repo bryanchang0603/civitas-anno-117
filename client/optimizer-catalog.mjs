@@ -115,7 +115,8 @@ export function createCatalog(root,{plan,B,T,q,source,esc,label,wet,fields,chang
  }
  function refresh(){
   const active=tech()
-  pool=eligible(B,region(),home(),active).map(x=>x.d)
+  pool=eligible(B,region(),home(),active,{buildRules:true,assumeSites:fields.namedItem('assumeSites').checked,
+   shrineLimit:fields.namedItem('shrineLimit').value===''?null:Number(fields.namedItem('shrineLimit').value)}).map(x=>x.d)
   penalties=new Set(pool.filter(d=>residenceEffects(d,home(),active).penaltyOnly).map(d=>d.id))
   missing=[...draft().required].filter(id=>!pool.some(d=>d.id===id))
   available=Object.values(T).filter(t=>t.buildings.some(id=>B[id].regions.includes(region())))

@@ -1,3 +1,5 @@
+import {addUtilities,intakes} from './rules/catalog.mjs'
+import {ruleSummary,drawRoutes} from './rules/panel.mjs'
 import {statusBar} from './status-bar.mjs'
 import {openObjectives,objectiveCard} from './objectives.mjs'
 import {objective} from './optimizer.mjs'
@@ -11,6 +13,7 @@ import {bounds,lineBounds,pick,subtract,shift,moveArea,overlaps} from './edit.mj
 import {cacheImages,localImages,matchImages} from "./images.mjs"
 import {layers,routes,xy,center,spec,sample} from './engine.mjs'
 const {buildings:B,technologies:T}=await fetch('data.json').then(r=>r.json())
+addUtilities(B)
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+icons[n]+'</svg>',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 translateUI(()=>{
  regions.Roman=tr('Latium');regions.Celtic=tr('Albion');regions.Egyptian=tr('Aegyptus')
@@ -87,6 +90,8 @@ function restore(from,to){if(!from.length)return;let before=p.name;to.push(JSON.
 function reset(){group=offset=cursorTile=null;selected=build=ghost=drag=null;mode='select';rotation=false;status()}
 function refresh(catalog=false){
  if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);p.operational=p.operational!==false;p.roadCost=p.roadCost==='uniform'?'uniform':'weighted'
+ p.buildRules=true
+ if(p.objective)p.objective.buildRules=true
  a=district(p,B);water=a.state.water;streetMap=a.state.roads;compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
  $('#project').innerHTML='<span>'+esc(p.sampleTitle?tr(p.sampleTitle):p.name)+'</span>'+icon('chevron-down');$('#region').innerHTML=regions[p.region]+icon('chevron-down');$('#techN').textContent=p.tech.length
  if(catalog)library();updateBar(p,a);tools();inspect();paint();save()
@@ -463,7 +468,7 @@ function inspect(){
  if(water?.atRisk.has(selected))html+='<p class="flood">This footprint includes wet marsh. Restore drainage to use it.</p>'
  if(obj){
  html+='<div class="source">'+img(obj)+'<div><strong>'+display(obj)+'</strong><small>'+(build?tr('Placing'):selected.x+', '+selected.y)+' · '+obj.w+' × '+obj.h+'</small></div><button data-do="cancel" title="Deselect">'+icon('x')+'</button></div>'
- if(selected)html+='<p class="note">'+(a.links.get(selected)?.size?tr('Road access · Network')+' '+[...a.links.get(selected)].join(', '):'No adjacent road')+'</p>'
+ if(selected&&!intakes.has(selected.id))html+='<p class="note">'+(a.links.get(selected)?.size?tr('Road access · Network')+' '+[...a.links.get(selected)].join(', '):'No adjacent road')+'</p>'
  if(selected)html+='<div class="actions"><button data-do="move">'+icon('move')+'Move</button><button title="Copy" data-do="copy">'+icon('copy')+'</button><button title="Delete" data-do="delete">'+icon('trash-2')+'</button><button title="Details" data-do="detail">'+icon('info')+'</button></div>'
  if(isHome&&selected){
  let list=a.incoming.get(selected)||[]
@@ -493,15 +498,28 @@ function inspect(){
  }
  if(!a.sources.length)html+='<p class="empty">Place production buildings and residences to compare their coverage.</p>'
  html+='<button class="mini" data-do="guide">'+icon('info')+'How coverage works</button>'
- $('#analysis').innerHTML=objectiveCard(p,B,a)+waterReport()+html
+ $('#analysis').innerHTML=objectiveCard(p,B,a)+ruleSummary(p,B,a.state,selected,esc)+waterReport()+html
  $('#legend').innerHTML=!overlay?'':compare.length&&!(selected&&isHome)?'<b></b>'+stat('All',compare.length)+' <b style="background:#97621e"></b>Some <b style="background:#913e2a"></b>None':selected&&isHome?'<b></b>In range <b class="focus"></b>Selected home':'<b></b>Covered <b class="off"></b>Uncovered <b class="focus"></b><span>Source</span>'
 }
 function setView(id){compare=[];reset();view=id;overlay=true;inspect();paint();tools();$('#analysis').scrollTop=0;hidePanels()}
 function select(o){reset();selected=o;if(o&&!compare.length&&B[o.id].group!=='Homes')view=o.id;inspect();tools();paint();$('#analysis').scrollTop=0}
 function remove(){if(selected){checkpoint();p.items.splice(p.items.indexOf(selected),1);reset();refresh()}}
 $('#overlay').onclick=()=>{overlay=!overlay;inspect();paint()}
+$('#analysis').onchange=e=>{
+ if(e.target.id!=='permitInput'||!e.target.checkValidity())return
+ checkpoint()
+ const q=p.objective||p
+ q.shrineLimit=e.target.value===''?null:e.target.valueAsNumber
+ refresh()
+ const details=$('#permitInput')?.closest('details')
+ if(details)details.open=true
+}
 $('#analysis').onclick=e=>{
  let t=e.target.closest('button')?.dataset;if(!t)return
+ if(t.locate!==undefined){
+  const o=p.items[+t.locate];if(!o)return
+  ;[cx,cy]=center(o);z=Math.max(z,12);select(o);return
+ }
  if(t.view)return setView(+t.view)
  if(t.select!==undefined)return select(p.items[t.select])
  if(t.info)return details(B[t.info])
@@ -601,6 +619,7 @@ function paint(){
  ctx.stroke();ctx.fillStyle='#fff5cd55';ctx.fillRect(px+1,py+1,z-2,1)}
  }
  drawChannels()
+ drawRoutes(a.state.rules,ctx,X,Y,z)
  if(p.objective){
   ctx.save();ctx.strokeStyle='#735124';ctx.lineWidth=2;ctx.setLineDash([6,4])
   ctx.strokeRect(X(0)-1,Y(0)-1,p.objective.width*z+2,p.objective.height*z+2);ctx.restore()
@@ -619,6 +638,12 @@ function paint(){
  continue
  }
  item(o,overlay&&active,overlay&&inRange,overlay&&!chosenHome&&home&&!inRange&&sources.length,o===selected)
+ }
+ if(overlay&&a.state.rules)for(const [o] of a.state.rules.issues){
+  const x=X(o.x),y=Y(o.y)
+  if(x>w||y>h||x+o.w*z<0||y+o.h*z<0)continue
+  ctx.save();ctx.strokeStyle='#ac492e';ctx.lineWidth=Math.min(2.5,z*.4)
+  ctx.strokeRect(x+1,y+1,o.w*z-2,o.h*z-2);ctx.restore()
  }
  if(ghost&&(mode==='build'||mode==='move')){
  let valid=fits(ghost,mode==='move'?selected:null),d=B[ghost.id],q=spec(d,p.tech)
@@ -811,6 +836,7 @@ $('#import').onchange=async e=>{
  if(!/^-?\d{1,5},-?\d{1,5}$/.test(k)||!['Paved Road','Dirt Road','Marble Road',...(region==='Celtic'?['Marsh Walkway']:[])].includes(v))throw Error()
  plan.roads[k]=v}
  if(!native&&raw.objective)plan.objective=objective(raw.objective,B)
+ if(!native&&!plan.objective&&Number.isInteger(raw.shrineLimit)&&raw.shrineLimit>=0&&raw.shrineLimit<=4000)plan.shrineLimit=raw.shrineLimit
  readTerrain(native?{}:raw,plan)
  if(native)items=[...items].sort((a,b)=>Number(a.guid===31120)-Number(b.guid===31120))
  for(let obj of items){

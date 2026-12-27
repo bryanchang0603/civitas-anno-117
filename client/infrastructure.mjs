@@ -1,3 +1,5 @@
+import {checkServices,checkPromotions} from './rules/checks.mjs'
+import {intakes} from './rules/catalog.mjs'
 // Shared by the interactive planner and the local MCP server. No supply simulation.
 import {analyze,components,edge} from './engine.mjs'
 import {drainage,streets} from './drainage.mjs'
@@ -9,7 +11,7 @@ export function inspectInfrastructure(plan,water=drainage(plan)){
   const tiles=edge(o).filter(k=>net.ids.has(k))
   adjacent.set(o,tiles)
   links.set(o,new Set(tiles.map(k=>net.ids.get(k))))
-  if(!tiles.length){isolated.push(index);blocked.add(o)}
+  if(!tiles.length&&!intakes.has(o.id)){isolated.push(index);blocked.add(o)}
   if(water?.atRisk.has(o)){flooded.push(index);blocked.add(o)}
  })
  const locked=!!water&&!water.enabled&&!!(water.total||plan.gates.length)
@@ -20,6 +22,9 @@ export function inspectInfrastructure(plan,water=drainage(plan)){
 
 export function district(plan,buildings,state=inspectInfrastructure(plan)){
  const operational=plan.operational!==false
+ const enforce=plan.objective?.buildRules??plan.buildRules
+ if(enforce)checkServices(plan,buildings,state)
  const result=analyze({...plan,roads:state.roads},buildings,state,operational?state.blocked:undefined)
+ if(enforce)checkPromotions(result,state,operational)
  return {...result,state,operational}
 }

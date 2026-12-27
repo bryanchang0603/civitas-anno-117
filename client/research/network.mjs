@@ -1,3 +1,4 @@
+import {intakes} from '../rules/catalog.mjs'
 // A fresh proposal has no fixed roads. Every empty cell is potentially usable.
 // Keep one connected component serving every facility. Disconnected pockets
 // cannot supply homes, so omit any homes without an edge on this component.
@@ -71,7 +72,7 @@ export function trimRoads(plan,B,inspect=district){
   }
   witnesses.push(group)
  }
- const groups=[...witnesses,...plan.items.map(o=>links.get(o))]
+ const groups=[...witnesses,...plan.items.filter(o=>!intakes.has(o.id)).map(o=>links.get(o))]
  const tree=new Set()
  const keyIndex=new Map(keys.map((k,i)=>[k,i]))
  const neighbors=keys.map(k=>{

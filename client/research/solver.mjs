@@ -1,3 +1,4 @@
+import {equip} from '../rules/construction.mjs'
 // Independent experiment. Only the catalog, game constraints and ranking are
 // shared. Do not import the original optimizer or its candidate generator here.
 import {annealIterator} from './vendor/anneal-iterator.js'
@@ -32,7 +33,7 @@ export function createResearch(B,raw,options={},clock=()=>performance.now()){
  const limit=64+extraTrials
  const expired=()=>budgetSeconds?elapsed()>=1000*budgetSeconds:attempts>=limit
  function neighbor(current){
-  const layout=current&&attempts>5&&attempts%32?change(current.layout):fresh()
+  const layout=equip(current&&attempts>5&&attempts%32?change(current.layout):fresh(),B,q,pool)
   if(!layout||!withinLimits(layout,q))return null
   const candidate=evaluateTrial(layout,B,q)
   if(!candidate)return null

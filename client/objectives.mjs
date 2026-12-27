@@ -1,3 +1,4 @@
+import {district} from './infrastructure.mjs'
 import {maxSide} from './search/objective.mjs'
 import {createCatalog} from './optimizer-catalog.mjs'
 import {optionalBonuses} from './search/selection.mjs'
@@ -54,9 +55,14 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  '<div class="goalPair">'+select('cityLevel','City level')+select('cityImpact','City status impact')+'</div>'+
  '<div id="cityDetail" hidden>'+select('romanisation','Romanisation')+'<p id="cityEffects"></p></div>'+
  '<div id="landPicker" hidden>'+select('terrain','Terrain')+'<p id="landHelp"></p></div>'+
+ '<details class="ruleSettings"><summary>'+tr('Building requirements')+'</summary><p>'+tr('Checks warehouse access, water supply and every upgrade step. Goods are assumed supplied.')+'</p>'+
+ '<label>'+tr('Shrine permits')+'<input type="number" name="shrineLimit" min="0" max="4000" placeholder="'+tr('Unknown')+'" value="'+(q.shrineLimit??plan.shrineLimit??'')+'"></label>'+
+ '<label class="goalFirst"><input type="checkbox" name="edgeWater" '+(q.edgeWater!==false?'checked':'')+'>'+tr('Allow water from the lot edge')+'</label>'+
+ '<label class="goalFirst"><input type="checkbox" name="assumeSites" '+(q.assumeSites?'checked':'')+'>'+tr('Assume special sites and fields are available')+'</label></details>'+
  '<div class="budgetLine"><label for="goalBudget">'+tr('Search budget')+'</label><select id="goalBudget" name="budget"></select></div>'+
  '<label class="goalFirst lockRoster"><input type="checkbox" name="lockRoster">'+tr('Keep baseline roads and source buildings. Only move buildings and repack homes.')+'</label>'+
  '<label class="goalFirst lockRoster"><input type="checkbox" name="compactRoads" checked>'+tr('Remove spare roads and fill gaps')+'</label>'+
+ (saved?'<div class="rebuildActions"><button type="button" id="improveCurrent">'+tr('Improve current layout')+' · ALNS</button><p>'+tr('Uses the saved objective and selected budget. Roads, homes and facilities may move.')+'</p></div>':'')+
  (saved?'<button type="button" id="compactCurrent" class="link">'+tr('Reclaim roads in current layout')+'</button>':'')+
  '<div id="goalRanks"><h3>'+tr('Priorities')+'</h3><label class="goalFirst"><input type="checkbox" name="populationFirst" '+(q.populationFirst?'checked':'')+'>'+tr('Population first')+'</label><p>'+tr('Rank selected attributes in order. Turn off population first to prioritize attributes.')+'</p><div id="priorities"></div></div>'+
  '<h3>'+tr('Allow zero or negative')+'</h3><p>'+tr('Each unchecked attribute must be positive across the whole lot. Individual homes can be negative.')+'</p><div class="guardRow">'+
@@ -78,7 +84,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  const terrainNames={dry:'Solid land',marsh:'Marshland',border:'Dry land and marsh'}
  options(terrain,Object.entries(terrainNames).map(([key,value])=>[key,tr(value)]),
   initialLand===q.width*q.height?'marsh':initialLand===Math.floor(q.width/2)*q.height?'border':'dry')
- const useLand=()=>region.value==='Celtic'&&engine.value==='frontier'
+ const useLand=()=>region.value==='Celtic'&&['frontier','alns'].includes(engine.value)
  const wet=()=>useLand()&&terrain.value!=='dry'
  const assumptions=()=>tr(wet()?'Assumes full goods supply, shoreline gates and no advisors. Labor is gross workforce.':'Assumes full goods supply, solid land and no advisors. Labor is gross workforce.')
  function updateLand(){
@@ -87,19 +93,20 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  }
  const frontierLabel=tr('Pareto frontier')+' · '+tr('Population')+' / '+tr('Income')
  const originalLabel=tr('Original · Independent'),researchLabel=tr('Research · Flexible roads')
+ const alnsLabel='ALNS · '+tr('Rebuild neighborhoods')
  let method='original'
- try{const saved=localStorage.getItem('civitas.search.method');if(['research','frontier'].includes(saved))method=saved}catch{}
- options(engine,[['original',originalLabel],['research',researchLabel],['frontier',frontierLabel]],method)
+ try{const saved=localStorage.getItem('civitas.search.method');if(['research','frontier','alns'].includes(saved))method=saved}catch{}
+ options(engine,[['original',originalLabel],['research',researchLabel],['frontier',frontierLabel],['alns',alnsLabel]],method)
  engine.onchange=budgetControl.onchange=()=>{
-  const research=engine.value==='research',frontier=engine.value==='frontier'
+  const research=engine.value==='research',frontier=engine.value==='frontier',alns=engine.value==='alns'
   updateLand()
   if(home.value)catalog.refresh()
   el('#goalRanks').hidden=frontier
-  el('#methodHelp').textContent=frontier?tr('Population')+' / '+tr('Income'):research?tr('Simulated annealing places buildings, then removes unused road tiles.'):tr('The original search runs independently using street grids.')
-  lock.closest('label').hidden=research||frontier
-  lock.disabled=research||frontier||budgetControl.value==='0'
+  el('#methodHelp').textContent=alns?tr('Rebuilds small gaps, long strips and road networks. Keeps the best valid layout found.') :frontier?tr('Population')+' / '+tr('Income'):research?tr('Simulated annealing places buildings, then removes unused road tiles.'):tr('The original search runs independently using street grids.')
+  lock.closest('label').hidden=research||alns||frontier
+  lock.disabled=research||alns||frontier||budgetControl.value==='0'
   lock.onchange()
-  budgetControl.options[0].textContent=research||frontier?tr('64 attempts'):tr('Quick baseline')
+  budgetControl.options[0].textContent=research||alns||frontier?tr('64 attempts'):tr('Quick baseline')
  }
  engine.onchange()
  options(region,Object.entries(regions),q.region)
@@ -141,6 +148,8 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  resetRegion(true);priorities()
  region.onchange=()=>resetRegion(false)
  home.onchange=fields.namedItem('coverage').onchange=catalog.refresh
+ fields.namedItem('assumeSites').onchange=catalog.refresh
+ fields.namedItem('shrineLimit').onchange=catalog.refresh
  terrain.onchange=()=>{updateLand();catalog.refresh()}
  el('#priorities').onchange=e=>{const k=e.target.dataset.metric;e.target.checked?active.add(k):active.delete(k);priorities()}
  el('#priorities').onclick=e=>{
@@ -168,11 +177,16 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
   const compare=search.baselineCovered===null?'':'<div class="spread"><span>'+tr('Baseline coverage')+'</span><b>'+search.baselineCovered+'</b></div>'
   const change=search.baselineSources===null?'':'<div class="spread"><span>'+tr('Sources before / after')+'</span><b>'+search.baselineSources+' / '+search.bestSources+'</b></div>'
   const research=search.strategy==='research'
-  const current=search.strategy==='reclaim'
-  const identity='<b>'+(current?tr('Reclaim roads in current layout'):result.points?tr('Pareto frontier'):research?researchLabel:originalLabel)+'</b>'
+  const alns=search.strategy==='alns',current=search.strategy==='reclaim'||search.fromCurrent
+  const identity='<b>'+(alns?alnsLabel:current?tr('Reclaim roads in current layout'):result.points?tr('Pareto frontier'):research?researchLabel:originalLabel)+'</b>'
   const trim=research&&!result.space?'<div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+search.potentialRoads+' / '+search.retainedRoads+'</b></div>':''
   const water=!current&&wet()?'<div class="spread"><span>'+tr(terrainNames[terrain.value])+'</span><b>'+tr('Sluice gate')+' × '+result.layout.gates.length+' · '+tr('Channel')+' × '+Object.keys(result.layout.channels).length+'</b></div>':''
-  const report='<div class="searchReport">'+identity+water+trim+compare+change+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
+  const names={integer:'Integer programming',strip:'Strip packing',network:'Roads and buildings'}
+  const repairs=alns?'<div class="alnsReport"><b>'+tr('Before / after')+'</b>'+
+   [['Population','people'],['Income','income']].map(([label,k])=>'<div class="spread"><span>'+tr(label)+'</span><b>'+search.before[k]+' / '+search.after[k]+'</b></div>').join('')+
+   '<div class="spread"><b>ALNS</b><small>'+tr('Improvements')+' / '+tr('Attempts')+'</small></div>'+
+   search.operators.map(o=>'<div class="spread"><span>'+tr(names[o.name])+'</span><b>'+o.improvements+' / '+o.attempts+'</b></div>').join('')+'</div>':''
+  const report='<div class="searchReport">'+identity+water+trim+compare+change+repairs+'<div class="spread"><span>'+tr('Attempts')+'</span><b>'+search.attempts+' · '+seconds(search.elapsedMs/1000)+'</b></div></div>'
   panel.innerHTML='<div class="lotPreview"><div id="tradeoffs" hidden></div><div class="chosenPlot"><canvas></canvas><p id="lotName"></p>'+
    '<p>'+(optionalBonuses(result.layout.objective)?tr('Optional bonuses'):tr('Covered')+' ● <span class="goalWarn">● '+tr('Uncovered')+'</span>')+'</p></div>'+report+'</div><div class="goalResults"></div>'
   function choose(point){
@@ -182,15 +196,26 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
    for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
    el('#lotName').textContent=regions[layout.region]+' · '+q.width+' × '+q.height+' · '+level(B[q.home])+' × '+s.homes
    const space=point.space
-   const roadReport=space?'<div class="roadReport"><div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+(research?search.potentialRoads:space.before)+' / '+space.after+'</b></div><div class="spread"><span>'+tr('Residence')+'</span><b>+'+space.added+'</b></div></div>':''
-   el('.goalResults').innerHTML=roadReport+(point.parts?breakdown(point):'')+
+   const roadReport=space?'<div class="roadReport"><div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+(research?search.potentialRoads:space.before)+' / '+space.after+'</b></div><div class="spread"><span>'+tr('Residence')+'</span><b>'+(space.added>0?'+':'')+space.added+'</b></div></div>':''
+   const checks=district(layout,B).state.rules
+   const valid=checks?'<div class="roadReport"><div class="spread"><b>'+tr('Building requirements')+'</b><b>✓</b></div>'+
+    [[tr('Warehouse access'),checks.haul.size],[tr('Residence upgrade'),checks.stages.size],[tr('Aqueduct'),checks.water.paths.length],[tr('Shrine permits'),checks.shrines+' / '+(q.shrineLimit??tr('Unknown'))]].map(([title,value])=>'<div class="spread"><span>'+title+'</span><b>'+value+'</b></div>').join('')+
+    (checks.reviews.size?'<p>'+tr('Verify on island')+' · '+checks.reviews.size+'</p>':'')+'</div>':''
+   let removed=''
+   if(search.fromCurrent){
+    const old=new Map()
+    for(const o of plan.items)if(!B[o.id].resident)old.set(o.id,(old.get(o.id)||0)+1)
+    const changes=[...old].filter(([id,n])=>n>(counts.get(id)||0))
+    if(changes.length)removed='<h3>'+tr('Removed buildings')+'</h3>'+changes.map(([id,n])=>'<div class="spread"><span>'+esc(display(B[id]))+'</span><b>−'+(n-(counts.get(id)||0))+'</b></div>').join('')
+   }
+   el('.goalResults').innerHTML=roadReport+valid+removed+(point.parts?breakdown(point):'')+
     '<h3>'+tr('Population')+'</h3>'+summary(s,q)+
     (point.parts?'':'<h3>'+tr('Priorities')+'</h3>'+q.priorities.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join(''))+
     (s.city?'<h3>'+tr('City level')+' '+q.cityLevel+' · '+tr(q.romanisation)+' · '+q.cityImpact+'%</h3><p>'+tr('Effect per Residence')+' · '+effectsLine(s.city)+'</p>':'')+
     '<h3>'+tr('District totals')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.failedGuards.includes(k)?'goalWarn':'')+'">'+fmt(s.totals[k])+'</b></div>').join('')+
     '<h3>'+tr('Buildings')+'</h3>'+[...counts].map(([id,n])=>'<div class="spread"><span>'+(q.required.includes(id)?'✓ ':'')+esc(display(B[id]))+'</span><b>× '+n+'</b></div>').join('')+
     '<h3>'+tr('Technology')+'</h3><p>'+(layout.tech.map(tr).map(esc).join(', ')||tr('None'))+'</p>'+(current?'':'<p>'+assumptions()+'</p>')
-   drawLot(el('canvas'),layout,B,new Set(coveredKeys))
+   drawLot(el('canvas'),layout,B,new Set(coveredKeys),checks)
   }
   if(result.alternatives){
    el('#tradeoffs').hidden=false
@@ -202,25 +227,29 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  el('#useGoals').onclick=()=>{const chosen=result?.alternatives?result.alternatives[result.selectedIndex]:result
   if(chosen?.stats?.passes){dialog.close();loadPlan(chosen.layout)}}
  dialog.onclose=()=>{controller?.abort();controller=null;worker?.terminate();worker=null}
- if(saved)el('#compactCurrent').onclick=()=>start(true)
+ if(saved){
+  el('#compactCurrent').onclick=()=>start('reclaim')
+  el('#improveCurrent').onclick=()=>start('alns')
+ }
  form.onsubmit=e=>{e.preventDefault();start(false)}
  function start(current){
   if(controller||form.classList.contains('previewing'))return
   if(!current&&engine.value!=='frontier'&&!active.size){msg.textContent=tr('Choose a priority');return}
   if(!current&&!catalog.valid()){msg.textContent=tr('Required building unavailable');return}
   const data=new FormData(form)
-  const settings={safetyScope:'district',cityLevel:+city.value,cityImpact:+impact.value,romanisation:culture.value,populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+fields.namedItem('tolerance').value,
+  const checks={buildRules:true,edgeWater:data.has('edgeWater'),assumeSites:data.has('assumeSites'),shrineLimit:data.get('shrineLimit')===''?null:Number(data.get('shrineLimit'))}
+  const settings={...checks,safetyScope:'district',cityLevel:+city.value,cityImpact:+impact.value,romanisation:culture.value,populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+fields.namedItem('tolerance').value,
    ...catalog.settings(),allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
   budget=Number(data.get('budget'))
   try{localStorage.setItem(storageKey,String(budget));localStorage.setItem('civitas.search.method',engine.value)}catch{}
-  const opts=current?{current:plan,strategy:'reclaim'}:{compactRoads:data.has('compactRoads'),budgetSeconds:budget,strategy:engine.value!=='original'?engine.value:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
-  if(engine.value==='frontier')opts.terrain=useLand()?terrain.value:'dry'
+  const opts=current?{current:{...plan,objective:{...plan.objective,...checks}},strategy:current,budgetSeconds:budget,compactRoads:compact.checked}:{compactRoads:data.has('compactRoads'),budgetSeconds:budget,strategy:engine.value!=='original'?engine.value:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  if(!current&&['frontier','alns'].includes(engine.value))opts.terrain=useLand()?terrain.value:'dry'
   const task=controller=new AbortController()
   const panel=el('.goalBody')
   panel.inert=true
   run.hidden=true
   stopButton.disabled=true
-  stopButton.hidden=current
+  stopButton.hidden=current==='reclaim'
   stopButton.onclick=()=>{
    stopButton.disabled=true
    task.abort()
@@ -231,11 +260,11 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
    stopButton.disabled=task.signal.aborted||status.bestCovered===null
    const best=status.bestCovered===null?'—':status.bestCovered
    const time=seconds(status.elapsedMs/1000)+(budget?' / '+seconds(budget):'')
-   const progress=engine.value==='frontier'?tr('Layouts')+' <b>'+(status.frontierCount||0)+'</b>':tr('Best covered population')+' <b>'+best+'</b>'
+   const progress=opts.strategy==='frontier'?tr('Layouts')+' <b>'+(status.frontierCount||0)+'</b>':tr('Best covered population')+' <b>'+best+'</b>'
    msg.innerHTML='<span class="searchLine">'+time+' · '+tr('Attempts')+' '+status.attempts+' · '+progress+'</span>'+
      '<progress max="100" value="'+status.progress+'"></progress>'
   }
-  if(current)msg.textContent=tr('Reclaim roads in current layout')+'…'
+  if(current)msg.textContent=tr(current==='alns'?'Improve current layout':'Reclaim roads in current layout')+'…'
   else update({progress:0,attempts:0,bestCovered:null,elapsedMs:0})
   function stop(){
    worker?.terminate();worker=null;controller=null
@@ -275,7 +304,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  }
  dialog.showModal()
 }
-function drawLot(canvas,layout,B,covered){
+function drawLot(canvas,layout,B,covered,checks){
  const {width,height}=layout.objective,scale=12
  canvas.width=width*scale;canvas.height=height*scale
  const ctx=canvas.getContext('2d')
@@ -290,6 +319,8 @@ function drawLot(canvas,layout,B,covered){
   const [x,y]=key.split(',').map(Number)
   ctx.fillRect(x,y+.12,1,.76)
  }
+ ctx.fillStyle='#146e9b'
+ for(const key of checks?.water.tiles||[])ctx.fillRect(...key.split(',').map(Number),1,1)
  ctx.fillStyle='#225576'
  for(const g of layout.gates||[])ctx.fillRect(g.x,g.y,g.w,g.h)
  for(const o of layout.items){

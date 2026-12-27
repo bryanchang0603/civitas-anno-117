@@ -10,7 +10,7 @@ export function edge(o){
  for(let y=o.y;y<o.y+o.h;y++)a.push(xy(o.x-1,y),xy(o.x+o.w,y))
  return a
 }
-export function routes(o,roads,r,roadCost="weighted"){
+export function routes(o,roads,r,roadCost="weighted",origins=edge(o)){
  const costs=new Map(),slots=[]
  function visit(k,c){
   if(!roads[k])return
@@ -18,7 +18,7 @@ export function routes(o,roads,r,roadCost="weighted"){
   if(n>r*3+1e-6||n>=(costs.get(k)??Infinity))return
   costs.set(k,n);(slots[n]??=[]).push(k)
  }
- for(let k of edge(o))visit(k,0)
+ for(let k of origins)visit(k,0)
  for(let i=0;i<slots.length;i++)for(let key of slots[i]||[]){
   if(costs.get(key)!==i)continue
   let [x,y]=key.split(',').map(Number)
