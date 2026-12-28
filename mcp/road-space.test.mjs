@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {buildings as B,generate,evaluate,validate} from './model.mjs'
 import {district} from '../client/infrastructure.mjs'
 import {objective,score} from '../client/optimizer.mjs'
+import {trimRoads} from '../client/research/network.mjs'
+import {createAlns} from '../client/alns/solver.mjs'
 import {reclaim} from '../client/search/road-space.mjs'
 import {compactCurrent} from '../client/search/finish.mjs'
 import {solve} from '../client/solve.mjs'
@@ -54,6 +56,77 @@ test('protect only viable entrances and weighted street effects at the range bou
  assert.ok(r.space.after<r.space.before)
  assert.ok(r.layout.roads['20,3']||r.layout.roads['20,4'])
 })
+const point=(id,x,y)=>({x,y,id,w:B[id].w,h:B[id].h})
+const unrestricted={...q,home:3087,buildRules:true,allowNegative:['Health','FireSafety','Happiness']}
+function ring(right,bottom,roads={}){
+ for(let x=0;x<=right;x++)roads[x+',0']=roads[x+','+bottom]='Dirt Road'
+ for(let y=1;y<bottom;y++)roads['0,'+y]=roads[right+','+y]='Dirt Road'
+ return roads
+}
+// A detour keeps every front door connected after a cut at (16,0), but
+// the trip between facilities becomes too long. The tail is always spare.
+function supplyLoop(water){
+ const right=water?46:40,bottom=water?76:16
+ const supply=water?[point(19753,2,1),point(3617,29,1)]:[point(3174,1,1),point(3310,34,1)]
+ const items=[point(3087,16,bottom-3),...supply]
+ const roads=ring(right,bottom,{'16,0':'Dirt Road'})
+ if(!water)for(let x=11;x<=13;x++)roads[x+',0']='Paved Road'
+ for(let x=1;x<=4;x++)roads[right+x+','+bottom]='Dirt Road'
+ const settings={...unrestricted,width:right+5,height:bottom+1}
+ return {region:q.region,tech:[],coverage:'radius',roadCost:'weighted',items,roads,objective:objective(settings,B)}
+}
+
+for(const water of [false,true])test('keep the '+(water?'cistern to Forum':'warehouse to bakery')+' shortcut while deleting other streets',()=>{
+ const plan=supplyLoop(water),cut=structuredClone(plan)
+ delete cut.roads['16,0']
+ const broken=validate(cut)
+ assert.equal(broken.roadNetworks,1)
+ assert.equal(broken.rules.issues[0].reason,water?'Supplied cistern':'Warehouse')
+ if(!water){
+  // Three paved tiles put this delivery exactly at the weighted boundary.
+  const haul=district(plan,B).state.rules.haul.get(plan.items[1])
+  assert.equal(haul.distance,haul.limit)
+  assert.equal(validate({...plan,roadCost:'uniform'}).checks.storage,false)
+ }
+ const r=reclaim(plan,B,{fill:false})
+ verify(plan,r)
+ for(const candidate of [trimRoads(plan,B),r.layout]){
+  assert.equal(candidate.roads['16,0'],'Dirt Road')
+  assert.ok(Object.keys(candidate.roads).length<=Object.keys(plan.roads).length-4)
+  assert.ok(validate(candidate).checks.passed)
+  assert.ok(evaluate(candidate).objectiveScore.passes)
+ }
+})
+
+test('a second market can take over a required effect when its road is longer but still in range',()=>{
+ const home=point(3087,25,10)
+ const items=[point(3527,20,1),point(3527,1,7),point(3087,10,1),point(3087,1,1),point(3087,26,1),home]
+ const plan={region:q.region,tech:[],coverage:'radius',roadCost:'weighted',items,roads:ring(31,13),
+  objective:objective({...unrestricted,width:32,height:14,required:[3527],tolerance:0},B)}
+ const keepingNearest=reclaim(plan,B,{fill:false,switchProviders:false})
+ const r=reclaim(plan,B,{fill:false})
+ verify(plan,r)
+ const distances=p=>district(p,B).incoming.get(home).map(e=>e.dist).sort((a,b)=>a-b)
+ assert.deepEqual(distances(plan),[21,25])
+ assert.deepEqual(distances(r.layout),[25])
+ assert.ok(r.space.after<keepingNearest.space.after)
+})
+
+test('ALNS recovers street space before the first repair and reports the original baseline even on stop',()=>{
+ const current=supplyLoop(false),copy=structuredClone(current)
+ const input=Object.keys(current.roads).length
+ const search=createAlns(B,q,{current,compactRoads:true})
+ assert.ok(search.step())
+ const result=search.finish(true)
+ assert.equal(result.search.before.roads,input)
+ assert.equal(result.search.attempts,1)
+ assert.ok(result.search.after.roads<input-4)
+ assert.equal(result.space.before,input)
+ assert.equal(result.space.after,Object.keys(result.layout.roads).length)
+ assert.ok(result.stats.passes)
+ assert.deepEqual(current,copy)
+})
+
 test('all three web strategies and MCP re-score the returned layouts and frontier',async()=>{
  for(const strategy of ['refine','research','frontier']){
   const options={strategy,compactRoads:true,tech:['Nomadic Traders','Market Forces']}

@@ -54,7 +54,7 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
  const limit=64+extraTrials
  const expired=()=>budgetSeconds>0&&elapsed()>=1000*budgetSeconds
  let attempts=0,starts=0,trials=0,improvements=0,acceptedLosses=0,lastImprovement=0
- let best,walk,initial,original,done=false,seeding=!current,failure
+ let best,walk,initial,original,done=false,seeding=!current,failure,cleanupMs=0
  const areas=Object.fromEntries(Object.keys(methods).map(k=>[k,0]))
  const objectiveKey=(stats,layout)=>[...rank(stats,q,layout.items.length-stats.homes),-streetCount(layout)]
  const border=current&&q.region==='Celtic'&&Object.keys(current.marsh||{}).length&&
@@ -139,8 +139,26 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
    initial=best
   }
  }
+ function compact(settings){
+  const start=clock()
+  const cleaned=reclaim(best.layout,B,settings)
+  cleanupMs+=clock()-start
+  if(!cleaned||!meets(cleaned.layout))return
+  const {layout,stats,analysis}=cleaned,vec=objectiveKey(stats,layout)
+  if(!better(vec,best.vec))return
+  const grid=geometry(layout,q,analysis.state.water,analysis.state.rules?.water.tiles)
+  if(grid)best=walk={layout,stats,analysis,vec,grid}
+ }
  function step(){
   if(done||failure||bound||impossible||expired()||!budgetSeconds&&attempts>=limit)return false
+  // Start reconstruction with visible gaps. Keep the unmodified baseline
+  // for the report and discard any old grid when accepting reclaimed land.
+  if(compactRoads&&!seeding&&attempts===starts){
+   // Keep nearby service routes available while ALNS can still move homes.
+   // The final pass can switch a home to any equivalent provider.
+   compact({passes:2,switchProviders:false})
+   if(expired())return false
+  }
   attempts++
   if(seeding){seedStep();return true}
   const op=adaptive.pick(),key=op.name
@@ -173,7 +191,7 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
  }
  function status(){
   return {strategy:'alns',seed,attempts,starts,trials,improvements,acceptedLosses,lastImprovement,
-   budgetSeconds,extraTrials,elapsedMs:Math.round(elapsed()),fromCurrent:!!current,repairedInput:!!original,
+   budgetSeconds,extraTrials,elapsedMs:Math.round(elapsed()),cleanupMs:Math.round(cleanupMs),fromCurrent:!!current,repairedInput:!!original,
    progress:Math.min(100,Math.floor(budgetSeconds?elapsed()/(budgetSeconds*10):attempts*100/limit)),
    baselineCovered:original?.covered??initial?.stats.covered??null,baselineSources:null,bestCovered:best?.stats.covered??null,
    operators:adaptive.entries.map(op=>({...op,homeDelta:areas[op.name]}))}
@@ -184,12 +202,7 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
    reason:failure??(bound?'Safety limit unreachable':expired()?'Search timed out':'No layout fits')}
   initial??=best
   const before=original??measures(initial)
-  if(compactRoads&&!stopped){
-   const cleaned=reclaim(best.layout,B,{passes:3})
-   if(cleaned&&meets(cleaned.layout)&&better(objectiveKey(cleaned.stats,cleaned.layout),best.vec)){
-    best={...cleaned,vec:objectiveKey(cleaned.stats,cleaned.layout)}
-   }
-  }
+  if(compactRoads&&!stopped)compact({passes:3})
   const {layout,stats,analysis}=best
   const coveredKeys=homeRows(analysis,q).filter(r=>r.covered).map(({home:o})=>o.x+','+o.y)
   return {layout,stats,coveredKeys,trials,eligible:pool.length,

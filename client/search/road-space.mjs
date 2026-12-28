@@ -9,7 +9,7 @@ import {withinLimits,activeGuards,units,withinTolerance} from './constraints.mjs
 import {household,homeRows,score} from './evaluation.mjs'
 import {residenceBase} from './city.mjs'
 
-function prune(plan,q,before){
+function prune(plan,q,before,switchProviders){
  const {width:w,height:h}=q,stride=w+2,size=(h+2)*stride
  const cell=(x,y)=>(y+1)*stride+x+1
  const index=k=>cell(...k.split(',').map(Number))
@@ -43,12 +43,25 @@ function prune(plan,q,before){
   }
   for(const e of new Set(keep.values())){
    if(!e.layer.road)continue
-   const source=e.s.o
-   if(!sources.has(source))sources.set(source,{starts:front.get(source),targets:[],used:[],range:0})
+   // Copies of one type share the same effects, target classes and range.
+   // A detour may change which copy is closest during this pass.
+   const source=switchProviders?before.types.get(e.s.d.id):e.s
+   if(!sources.has(source)){
+    const starts=switchProviders?source.list.filter(s=>!s.blocked).flatMap(s=>front.get(s.o)):front.get(e.s.o)
+    sources.set(source,{starts,targets:[],used:[],range:0})
+   }
    const s=sources.get(source),limit=Math.floor(e.layer.r*3+1e-6)
    s.targets.push({ends:front.get(home),limit})
    s.range=Math.max(s.range,limit)
   }
+ }
+
+ // A workshop may switch to another reachable depot when a street is
+ // removed. Register one multi-source witness for all warehouse doors,
+ // plus separate witnesses for water consumers on each supplied cistern.
+ for(const link of before.state.rules?.links??[]){
+  const targets=link.targets.map(t=>({ends:t.ends.map(index),limit:t.limit}))
+  sources.set(link,{starts:link.starts.map(index),targets,used:[],range:Math.max(...targets.map(t=>t.limit))})
  }
 
  // Integer distance buckets in thirds of a dirt tile. Entering a cell has
@@ -225,7 +238,7 @@ function infill(plan,B,q,a){
  return items.length>plan.items.length&&withinLimits(next,q)?next:plan
 }
 
-export function reclaim(plan,B,{fill=true,passes=6}={}){
+export function reclaim(plan,B,{fill=true,passes=6,switchProviders=true}={}){
  const q=objective(plan.objective,B),before=district(plan,B),prev=score(plan,B,q,before)
  if(!prev.passes||!withinLimits(plan,q)||before.net.count!==1||plan.operational===false)return null
  let layout=plan,analysis=before
@@ -239,7 +252,7 @@ export function reclaim(plan,B,{fill=true,passes=6}={}){
  // witnesses after detours, since a different copy can now be closest.
  if(fill)addHomes()
  for(let i=0;i<passes;i++){
-  const next=prune(layout,q,analysis)
+  const next=prune(layout,q,analysis,switchProviders)
   if(Object.keys(next.roads).length>=Object.keys(layout.roads).length)break
   const check=district(next,B)
   if(!preserved(analysis,check,q))break

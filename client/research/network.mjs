@@ -56,9 +56,17 @@ export function trimRoads(plan,B,inspect=district){
  const original=plan.roads,keys=Object.keys(original)
  const links=before.state.adjacent
  const witnesses=[]
+ const streetMap=before.state.roads
+ // Service-to-service trips have no home hit to trace. Include a valid
+ // supply path for every such trip before joining paths into one network.
+ for(const link of before.state.rules?.links??[])for(const {ends,limit} of link.targets){
+  const trip=traceRoute(link,ends,streetMap,plan.roadCost)
+  if(!trip||trip.distance*3>limit+1e-6)return plan
+  for(const k of trip.path)retained.add(k)
+ }
  for(const [h,reaches] of before.incoming)for(const {layer} of reaches){
   if(!layer.road)continue
-  const {path}=traceRoute(layer,links.get(h),original,plan.roadCost)
+  const {path}=traceRoute(layer,links.get(h),streetMap,plan.roadCost)
   for(const k of path)retained.add(k)
  }
  // Each path component is a terminal group. Link its nearest vertex to

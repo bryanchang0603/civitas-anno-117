@@ -87,20 +87,25 @@ export function waterNetworks(plan,state,B,ignorable=new Set()){
    for(const t of n.tiles)taken.add(t)
   }
  }
- const reach=new Map()
+ const reach=new Map(),supply=new Map()
  for(const o of items.filter(o=>waterUse[o.id]).sort(compare)){
   const cost=waterUse[o.id]
-  let shortest=Infinity,source,exhausted=false
+  let shortest=Infinity,source,chosen,exhausted=false
   for(const [outlet,n] of active){
    if(outlet.id!==cisterns[region])continue
    if(!reach.has(outlet))reach.set(outlet,routes(outlet,state.roads,spec(B[outlet.id],plan.tech).r,plan.roadCost))
    const distance=Math.min(...edge(o).map(t=>reach.get(outlet).get(t)??Infinity))
    if(!Number.isFinite(distance))continue
    if(n.used+cost>n.capacity){exhausted=true;continue}
-   if(distance<shortest){shortest=distance;source=n}
+   if(distance<shortest){shortest=distance;source=n;chosen=outlet}
   }
-  if(source)source.used+=cost
-  else failed.set(o,exhausted?'Water capacity':'Supplied cistern')
+  if(source){
+   source.used+=cost
+   // Keep the allocated cistern's shortest distance so a road cut cannot
+   // reorder consumers across water networks with limited capacity.
+   if(!supply.has(chosen))supply.set(chosen,{streets:reach.get(chosen),targets:[]})
+   supply.get(chosen).targets.push({o,limit:shortest})
+  }else failed.set(o,exhausted?'Water capacity':'Supplied cistern')
  }
- return {failed,paths,networks,tiles:taken}
+ return {failed,paths,networks,tiles:taken,supply}
 }

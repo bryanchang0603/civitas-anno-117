@@ -15,14 +15,14 @@ export function logistics(plan,B,state){
   haul.set(o,{distance:Number.isFinite(distance)?distance:null,limit})
   if(distance>limit)missing.push(o)
  }
- return {haul,missing}
+ return {haul,missing,storage,distances}
 }
 
 export function checkServices(plan,B,state){
  const {items,region}=plan,q=plan.objective||plan
  const issues=new Map(),reviews=new Map(),stages=new Map(),next=new Map()
  const reject=(o,key)=>{issues.set(o,key);state.blocked.add(o)}
- const {missing,haul}=logistics(plan,B,state)
+ const {missing,haul,storage,distances}=logistics(plan,B,state)
  for(const o of missing)reject(o,'Warehouse')
  const hasWater=items.some(o=>intakes.has(o.id)||o.id===cisterns[region]||o.id===182854||waterUse[o.id])
  const water=hasWater?waterNetworks(plan,state,B):{failed:new Map(),networks:[],paths:[],tiles:new Set()}
@@ -39,7 +39,17 @@ export function checkServices(plan,B,state){
   if(site)reviews.set(o,site)
   if(intakes.has(o.id))reviews.set(o,o.id===wells.Egyptian||o.id===153010?'River slot':'Mountain slot')
  }
- const rules={issues,reviews,stages,next,haul,water,shrines,missing:missing.length,failedUpgrades:0}
+ // Road simplification must preserve operational routes even when a factory
+ // only emits radial effects. Use the same entrance sets and weighted fields
+ // as the validator. All limits here are in integer thirds of a dirt tile.
+ const links=[]
+ if(haul.size)links.push({starts:storage.flatMap(o=>state.adjacent.get(o)),streets:distances,
+  targets:Array.from(haul,([o,t])=>({ends:state.adjacent.get(o),limit:3*t.limit}))})
+ for(const [outlet,link] of water.supply??[]){
+  links.push({starts:state.adjacent.get(outlet),streets:link.streets,
+   targets:link.targets.map(({o,limit})=>({ends:state.adjacent.get(o),limit}))})
+ }
+ const rules={issues,reviews,stages,next,haul,water,links,shrines,missing:missing.length,failedUpgrades:0}
  state.rules=rules
  Object.assign(state.checks,{storage:!missing.length,water:!water.failed.size,
   limits:![...issues.values()].some(k=>k==='Island limit'||k==='Shrine permits'),upgrades:true})
