@@ -3,7 +3,7 @@ import {readFile,readdir} from 'node:fs/promises'
 import {extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../client/',import.meta.url))
-const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.txt':'text/plain'}
+const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.txt':'text/plain','.png':'image/png','.xml':'application/xml'}
 const files=new Map()
 for(const entry of await readdir(root,{recursive:true,withFileTypes:true})){
  if(!entry.isFile()||!types[extname(entry.name)]) continue

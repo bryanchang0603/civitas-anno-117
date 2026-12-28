@@ -1,0 +1,71 @@
+@font-face{font-family:DM;src:url(dm-sans.woff2);font-display:swap}
+@font-face{font-family:Lora;src:url(lora.woff2);font-display:swap}
+*{box-sizing:border-box}
+:root{--forest:#163e34;--green:#205a46;--gold:#edce91;--paper:#fffef9;--line:#d4d9ce}
+body{margin:0;font:16px/1.55 DM,Arial,sans-serif;color:#31473e;background:#f8f6ee}
+nav,main,footer{width:min(1080px,92%);margin:auto}
+header{background:var(--forest);border-bottom:3px solid #caad6c;color:white}
+nav{min-height:66px;display:flex;align-items:center;justify-content:space-between}
+a{color:inherit;text-underline-offset:4px}
+.brand{font:600 26px Lora,serif;text-decoration:none;display:flex;align-items:baseline;gap:13px}
+small,.eyebrow{font:700 12px/1.4 DM,Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase}
+small{color:var(--gold)}
+h1,h2,p{margin:0}
+h1,h2{font-family:Lora,Georgia,serif;color:var(--forest);line-height:1.18;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(32px,4.3vw,48px);margin:10px 0 16px}
+h2{font-size:clamp(23px,2.6vw,29px);margin-bottom:14px}
+.intro{padding:clamp(24px,4vw,48px) 0 26px}
+.eyebrow{color:#895821}
+.intro p:last-child{max-width:78ch;font-size:17px}
+#example{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 22px #17352909;overflow:hidden;display:grid;grid-template-columns:1.35fr 1fr;align-items:center}
+#example:has(.interactive[hidden]){grid-template-columns:1fr}
+.interactive{padding:clamp(14px,2.2vw,25px);background:var(--forest);color:#fffdf6;align-self:stretch}
+fieldset{display:flex;min-width:0;margin:0;border:0;padding:4px;gap:4px;border-radius:11px;background:#0a2d25}
+legend,fieldset input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+label{flex:1;display:flex;overflow-wrap:anywhere;cursor:pointer}
+label span{flex:1;display:grid;place-items:center;padding:9px 5px;font-weight:600;font-size:14px;text-align:center;border-radius:7px}
+input:checked+span{background:var(--gold);color:#23362e}
+input:focus-visible+span,a:focus-visible{outline:3px solid #d08243;outline-offset:2px}
+input:not(:checked)+span:hover{background:#ffffff17}
+#map{border-radius:7px;overflow:hidden;margin-top:17px}
+#map svg{display:block;width:100%;height:auto}
+.legend,.live{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.legend{margin:13px 0;font-size:13px;color:#f7f4ea}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span:before{content:'';width:10px;height:10px;display:block;border:1px solid #ffffff85;border-radius:3px}
+.store:before{background:#244964}
+.bread:before{background:#ca7435}
+.covered:before{background:#2d7958}
+.live{padding-top:13px;border-top:1px solid #ffffff32;justify-content:space-between;font-weight:600}
+output{font:600 21px Lora,serif;color:var(--gold)}
+.report{padding:clamp(20px,3vw,36px)}
+table{width:100%;font-size:15px;border-collapse:collapse;margin:20px 0;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child{text-align:left;padding-left:0;font-weight:500}
+thead th{font-size:13px;color:#57695f}
+td{font-weight:700}
+.negative{color:#9d3926}
+#example:not(:has(.interactive[hidden]))[data-state=before] tr>:nth-child(2),
+#example:not(:has(.interactive[hidden]))[data-state=after] tr>:nth-child(3){background:#eef2e7}
+.note,.more,footer{font-size:14px;color:#54645c}
+.practice{display:flex;align-items:center;gap:40px;margin:34px 0}
+.practice p+p{margin-top:12px;font-size:14px}
+.start{font-weight:650;white-space:nowrap;text-decoration:none;color:white;background:var(--green);padding:14px 22px;border-radius:9px}
+.start:hover{background:var(--forest)}
+.more{border-top:1px solid var(--line);padding:20px 0}
+footer{display:flex;justify-content:space-between;gap:10px;padding-bottom:32px}
+@media(max-width:860px){
+ nav,main,footer{max-width:650px}
+ #example{grid-template-columns:1fr}
+ .practice{flex-direction:column;gap:18px;align-items:stretch}
+ .start{text-align:center}
+}
+@media(max-width:420px){
+ body{font-size:15px}
+ label span,.legend{font-size:12px}
+ .legend{gap:6px 10px}
+ th,td{padding:8px 5px}
+ .report{padding:18px 14px}
+ .live{font-size:14px}
+ output{font-size:18px}
+}

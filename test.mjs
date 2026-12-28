@@ -203,6 +203,7 @@ import {targets as iconTargets} from './client/archive.mjs'
 
 import {rememberIconChoice,shouldOfferIcons} from './client/icon-welcome.mjs'
 import {iconLabels} from './client/icon-labels.mjs'
+import {guideLabels} from './client/guide-labels.mjs'
 {
  const data=new Map(),storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)}
  assert.ok(shouldOfferIcons(new Map(),storage))
@@ -225,7 +226,8 @@ import {iconLabels} from './client/icon-labels.mjs'
 
 // Check the visible markup and interpolated labels against every non-English locale.
 {
- const source=['app.mjs','index.html','icon-welcome.mjs'].map(file=>readFileSync('client/'+file,'utf8')).join('\n')
+ // The no-script fallback links directly to both languages and never uses the JS translator.
+ const source=['app.mjs','index.html','icon-welcome.mjs'].map(file=>readFileSync('client/'+file,'utf8')).join('\n').replace(/<noscript>.*?<\/noscript>/gs,'')
  const keys=new Set(['Coverage overlay','Game icons and logo','Select area','Albion drainage','Active channels','Private backup','New District','Aventine District','Fenwater'])
  for(const pattern of [/(?:\btr|\bstat|\btell|\bpopup)\('([^']+)'/g,/(?:aria-label|title|placeholder)="([a-zA-Z /]+)"/g, />([A-Z][a-zA-Z ,.:!?·0-9×’\-]+)</g]){
   for(const [,text] of source.matchAll(pattern)){
@@ -235,7 +237,7 @@ import {iconLabels} from './client/icon-labels.mjs'
  }
  for(const lang of 'de fr es it pt-BR pl ru ja ko zh-CN zh-TW'.split(' ')){
   const {ui,terms}=JSON.parse(readFileSync('client/locale/'+lang+'.json'))
-  const prompts=iconLabels(lang)
+  const prompts={...iconLabels(lang),...guideLabels(lang)}
   for(const k of keys)assert.ok(ui[k]||terms[k]||prompts[k],lang+' missing '+k)
  }
  console.log('Verified '+keys.size+' interface strings across all translated locales')
@@ -302,4 +304,33 @@ import {traceRoute} from './client/engine.mjs'
   }
  }
  console.log('Verified 48 road cost fields against independent relaxation and checked Albion network failure and recovery')
+}
+
+// The non-JavaScript comparison must agree with the coverage and income engines.
+import {warehouseExample,coverageMap} from './client/warehouse-example.mjs'
+{
+ const before=warehouseExample(B,false),after=warehouseExample(B,true)
+ assert.deepEqual(before.plan.roads,after.plan.roads)
+ assert.deepEqual(before.plan.items,after.plan.items.slice(0,-1))
+ assert.equal(after.plan.items.at(-1).id,3310)
+ const values=[before,after].map(model=>{
+  const {analysis,totals}=model
+  assert.equal(analysis.houses.length,68)
+  const reach=analysis.types.get(3174).hits.size
+  assert.equal(coverageMap(model).match(/fill="#2d7958"/g)?.length||0,reach)
+  return [reach,totals.Money,totals.FireSafety]
+ })
+ assert.deepEqual(values,[[0,408,22],[43,550,-114]])
+ const baseURL='https://bryanchang0603.github.io/civitas-anno-117/'
+ const sitemap=readFileSync('client/sitemap.xml','utf8')
+ for(const page of ['','guide.html','guide-zh.html']){
+  const html=readFileSync('client/'+(page||'index.html'),'utf8')
+  assert.ok(sitemap.includes('<loc>'+baseURL+page+'</loc>'))
+  assert.ok(html.includes('rel="canonical" href="'+baseURL+page+'"'))
+  assert.ok(html.includes('property="og:image" content="'+baseURL+'coverage.png"'))
+  if(!page)continue
+  const cells=[...html.matchAll(/<td[^>]*>([+-]?\d+)<\/td>/g)].map(m=>Number(m[1]))
+  assert.deepEqual(cells,values[0].flatMap((n,i)=>[n,values[1][i]]))
+ }
+ console.log('Verified the warehouse example, bilingual fallback tables and public URLs')
 }

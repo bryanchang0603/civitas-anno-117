@@ -26,7 +26,12 @@ const regions={Roman:tr('Latium'),Celtic:tr('Albion'),Egyptian:tr('Aegyptus')},g
 const joinLabels=(...values)=>values.map(tr).join(' · ')
 const stat=(label,value)=>tr(label)+' '+value
 const messageText=m=>typeof m==='function'?m():tr(m)
-const pageTitle=()=>{document.title='Civitas · Anno 117 '+tr('City Planner')}
+const initialTitle=document.title
+const guideURL=()=>locale.startsWith('zh')?'guide-zh.html':'guide.html'
+const pageTitle=()=>{
+ document.title=locale==='en'?initialTitle:'Civitas · Anno 117 '+tr('City Planner')
+ for(const link of $$('[data-guide]'))link.href=guideURL()
+}
 pageTitle()
 const custom=new Map(),imageRecords={...B,...peopleRecords(B)}
 const source=d=>custom.get(d.id)?.src||iconURL(d,display(d))
@@ -1036,6 +1041,6 @@ async function applyImages(entries,clear,summary=''){
  }finally{busy=false;setImageControls()}
 }
 $('#images').onclick=()=>imageMenu()
-recover().then(()=>offerGameIcons({images:custom,icon,tr,tell,read:file=>importRda([file])}))
+recover().then(()=>offerGameIcons({images:custom,icon,tr,tell,guide:guideURL(),read:file=>importRda([file])}))
 
 refresh(true);ready=true;new ResizeObserver(resize).observe(board);resize()

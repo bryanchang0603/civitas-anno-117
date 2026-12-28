@@ -1,5 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Civitas · Anno 117 City Planner</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="brand"><i data-i="landmark"></i><strong>Civitas</strong><small>ANNO 117</small></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anno 117 City Planner &amp; Layout Optimizer | Civitas</title>
+<meta name="description" content="Plan an Anno 117: Pax Romana city in your browser. Check production coverage, road access and Albion drainage, then optimize housing for population or income.">
+<link rel="canonical" href="https://bryanchang0603.github.io/civitas-anno-117/">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civitas">
+<meta property="og:title" content="Anno 117 City Planner &amp; Layout Optimizer | Civitas">
+<meta property="og:description" content="See which homes a building reaches. Compare road layouts, plan Albion drainage and optimize a district in your browser. No sign-in or game files required.">
+<meta property="og:url" content="https://bryanchang0603.github.io/civitas-anno-117/">
+<meta property="og:image" content="https://bryanchang0603.github.io/civitas-anno-117/coverage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Civitas coverage map showing how a warehouse lets the bakery reach 43 homes in the Aventine district.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 class="brand"><i data-i="landmark"></i><strong>Civitas</strong><small>ANNO 117</small></h1>
 <button id="project" title="Manage layout"></button><div class="space"></div>
 <select id="language" title="Language" aria-label="Language"></select><button id="images" title="Game icons and logo" aria-label="Game icons and logo"><i data-i="layers"></i><span>Game icons</span></button><button id="tech"><i data-i="book-open"></i><span>Technology</span><b id="techN"></b></button>
 <button id="openGoals" aria-label="Optimize" title="Optimize"><i data-i="grid-2x2"></i><span>Optimize</span></button>
@@ -14,7 +35,15 @@
 <nav class="float" id="tools"></nav><div id="editBar" class="float" hidden></div><div id="tip"></div>
 <div id="bottom"><div id="legend" class="float"></div><div class="float" id="zoom"></div></div>
 <div id="status"></div></section>
-<aside id="right"><div class="cap"><h2>Coverage</h2><button id="overlay" title="Toggle map overlay"></button><button class="mobile" data-close><i data-i="x"></i></button></div><div id="roadMode"></div><div id="analysis"></div></aside>
+<aside id="right"><div class="cap"><h2>Coverage</h2><button id="overlay" title="Toggle map overlay"></button><button class="mobile" data-close><i data-i="x"></i></button></div><div id="roadMode"></div><div id="analysis"></div>
+<details id="aboutPlanner">
+ <summary><i data-i="book-open"></i>How Civitas works<i data-i="chevron-down"></i></summary>
+ <p>Plan an Anno 117 city, check production and service coverage, and optimize housing for population or income.</p>
+ <a href="guide.html" data-guide>Try the warehouse example</a>
+</details>
+</aside>
 </main>
 <footer><button id="showL"><i data-i="hammer"></i>Buildings</button><button id="showR"><i data-i="layers"></i>Coverage</button></footer>
-<dialog id="optimizer" aria-label="Optimize"></dialog><dialog id="modal"></dialog><input type="file" accept=".json,.a117l" id="import" hidden><script src="icons.js"></script><script src="app.mjs" type="module"></script></body></html>
+<dialog id="optimizer" aria-label="Optimize"></dialog><dialog id="modal"></dialog><input type="file" accept=".json,.a117l" id="import" hidden>
+<noscript><p>Enable JavaScript to use the Anno 117 layout optimizer. Read the bakery coverage guide in <a href="guide.html">English</a> or <a href="guide-zh.html" lang="zh-Hans">简体中文</a> without JavaScript.</p></noscript>
+<script src="icons.js"></script><script src="app.mjs" type="module"></script></body></html>
