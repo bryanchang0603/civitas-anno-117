@@ -376,6 +376,17 @@ details.needGroup{margin:0 0 5px}
 #optimizer .passResults small{display:block;font-size:11px;margin:2px 0 0;line-height:1.3}
 @media(max-width:520px){.stageGrip{font-size:12px;gap:5px}.stageList button{min-width:26px;padding:3px}.passResults{font-size:11px}.goalFooter{flex-wrap:wrap}#goalMessage:not(:empty){flex-basis:100%}.goalFooter button{padding:7px 9px}}
 
+/* Planner overview and worked example. */
+.brand{margin:0;font:inherit}
+#aboutPlanner{flex:none;border-top:1px solid var(--line);border-bottom:0;padding:0 17px;color:var(--green)}
+#aboutPlanner summary{padding:11px 0;font-size:14px}
+#aboutPlanner summary svg:last-child{margin-left:auto}
+#aboutPlanner p{color:var(--ink);line-height:1.45;font-size:14px}
+a[data-guide]{color:#215b45;font-size:14px;font-weight:600;text-underline-offset:3px}
+#aboutPlanner a{display:inline-block;margin:9px 0 14px}
+#iconWelcome a[data-guide]{display:block;text-align:center;margin-top:10px}
+#iconWelcome:has(.active:disabled) a[data-guide]{display:none}
+noscript{position:fixed;inset:0;background:var(--paper);padding:10vw;z-index:8}
 /* Optional game artwork on the first visit. */
 #iconWelcome{width:min(460px,94vw);max-height:94dvh;overscroll-behavior:contain}
 .welcomeBar{display:flex;align-items:center;gap:10px;padding:15px 18px 15px 26px;background:#163e34;color:var(--paper);border-bottom:3px solid #c7a96e}

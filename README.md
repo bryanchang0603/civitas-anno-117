@@ -6,6 +6,8 @@
 
 Civitas is a community layout planner for *Anno 117: Pax Romana*. Draw roads, place residences and check which production buildings and services reach each home in Latium, Albion or Aegyptus. The planner includes 352 building records, 14 residence classes, 26 research entries and a 12-language interface. **This is an AI-assisted project.** OpenAI Codex helped develop the planner, its tests, translations, documentation and MCP integration.
 
+**[Why does my bakery reach zero homes?](https://bryanchang0603.github.io/civitas-anno-117/guide.html)** Add or remove one warehouse in a 68-home district. Compare bakery coverage, gross income and fire safety without changing your saved layout. The example works without game files.
+
 **[Open Civitas in your browser](https://bryanchang0603.github.io/civitas-anno-117/)** · GitHub Pages publishes the web planner after changes merge into `main` and the planner checks pass. Layouts and imported game icons stay in your browser. To move a layout between sites or devices, export and import its JSON file. The MCP server runs separately on your computer.
 
 **District totals.** The bar above the map updates as you edit. Select any figure to see population, workforce, jobs and attributes by residence class. Each class supplies its own workers. Its balance deducts the staffing requirements of all placed buildings, including sites still awaiting roads or drainage. Population and attributes follow the selected coverage mode, research and city level, assuming regular goods are supplied. Income is before upkeep.
@@ -58,6 +60,8 @@ npm start
 ## 简体中文
 
 Civitas 是一款面向《纪元 117：罗马和平》的社区城市布局规划器。你可以在拉丁姆、阿尔比恩和埃古普托斯铺设道路、放置住所，并逐户查看生产建筑和公共服务的覆盖情况。当前版本收录了 352 条建筑记录、14 个居民阶层和 26 项研究，界面支持 12 种语言。**本项目由人工智能辅助开发。** OpenAI Codex 参与了规划器、测试、翻译、文档及 MCP 接口的开发。
+
+**[面包房就在住宅旁边，为什么覆盖数是零？](https://bryanchang0603.github.io/civitas-anno-117/guide-zh.html)** 在拥有 68 栋住宅的示例城区中，试着添加或移除一座仓库。比较面包房覆盖、总收入和消防安全的变化。无需导入游戏文件，也不会改动已保存的布局。
 
 **[在浏览器中打开 Civitas](https://bryanchang0603.github.io/civitas-anno-117/)** · 修改合并到 `main` 并通过规划器检查后，GitHub Pages 会自动发布新版规划器。布局和导入的游戏图标保存在本地浏览器中。跨站点或设备迁移布局时，请导出并导入 JSON 文件。MCP 服务器需要在本机单独运行。
 

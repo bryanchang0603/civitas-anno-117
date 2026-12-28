@@ -9,7 +9,7 @@ export function rememberIconChoice(storage){
 }
 
 // English keys are translated by the same observer as the rest of the planner.
-export function offerGameIcons({images,icon,tr,read,tell}){
+export function offerGameIcons({images,icon,tr,read,tell,guide='guide.html'}){
  if(!shouldOfferIcons(images)||document.querySelector('dialog[open]'))return
  const dialog=document.createElement('dialog')
  dialog.id='iconWelcome'
@@ -32,7 +32,9 @@ export function offerGameIcons({images,icon,tr,read,tell}){
    <button type="button" class="active full" autofocus>${icon('file-plus-2')}<span>Choose ui.rda</span></button>
    <button type="button" class="full welcomeSkip">No thanks, use text labels</button>
    <p class="welcomeLater">You can add icons later from Game icons.</p>
+   <a href="guide.html" data-guide>Try the warehouse example</a>
   </div>`
+ dialog.querySelector('[data-guide]').href=guide
  const [close,choose,skip]=dialog.querySelectorAll('button')
  const input=dialog.querySelector('input'),status=dialog.querySelector('#welcomeStatus')
  // Keep the language picker usable while the modal makes the header inert.

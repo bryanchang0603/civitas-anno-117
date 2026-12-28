@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>纪元 117 面包房覆盖与仓库布局指南 | Civitas</title>
+<meta name="description" content="在《纪元 117：罗马和平》的同一街区添加或移除一座仓库，查看面包房为什么无法覆盖附近住宅，并比较预计收入和消防安全的变化。">
+<link rel="canonical" href="https://bryanchang0603.github.io/civitas-anno-117/guide-zh.html">
+<link rel="alternate" hreflang="en" href="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<link rel="alternate" hreflang="zh-Hans" href="https://bryanchang0603.github.io/civitas-anno-117/guide-zh.html">
+<link rel="alternate" hreflang="x-default" href="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:site_name" content="Civitas">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:url" content="https://bryanchang0603.github.io/civitas-anno-117/guide-zh.html">
+<meta property="og:title" content="纪元 117 面包房覆盖与仓库布局指南 | Civitas">
+<meta property="og:description" content="在《纪元 117：罗马和平》的同一街区添加或移除一座仓库，查看面包房为什么无法覆盖附近住宅，并比较预计收入和消防安全的变化。">
+<meta property="og:image" content="https://bryanchang0603.github.io/civitas-anno-117/coverage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="在示例城区加一座仓库，面包房可以覆盖 68 栋住宅中的 43 栋。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="guide.css">
+<script type="module" src="guide.mjs"></script>
+</head>
+<body>
+<header>
+ <nav>
+  <a href="./" class="brand">Civitas <small>ANNO 117</small></a>
+  <a href="guide.html" lang="en">English</a>
+ </nav>
+</header>
+<main>
+ <div class="intro">
+  <p class="eyebrow">纪元 117：罗马和平 · 拉丁姆</p>
+  <h1>面包房就在住宅旁边，为什么覆盖数是零？</h1>
+  <p>阿文提诺区有 68 栋住宅，道路也已经铺好。面包房虽然临街，但运输范围内没有仓库。只改变这一栋建筑，看看整个城区的数值会发生什么变化。</p>
+ </div>
+ <section id="example" data-state="after" aria-label="仓库布局对比">
+  <div class="interactive" hidden>
+   <fieldset>
+    <legend>仓库连接</legend>
+    <label><input name="warehouse" type="radio" value="0"><span>没有仓库</span></label>
+    <label><input name="warehouse" type="radio" value="1" checked><span>添加仓库</span></label>
+   </fieldset>
+   <div id="map" aria-hidden="true"></div>
+   <div class="legend">
+    <span class="store">仓库</span>
+    <span class="bread">面包房</span>
+    <span class="covered">覆盖的住宅</span>
+   </div>
+   <div class="live">面包房覆盖的住宅 <output aria-live="polite"></output></div>
+  </div>
+  <div class="report">
+   <h2>一座仓库让四座生产建筑运转起来</h2>
+   <p>这座仓库还服务于纺纱工坊、陶罐厂和橄榄压榨工坊。四座生产建筑都开始影响附近的住宅。预计总收入增加了 142，但城区消防安全降到了零以下。</p>
+   <table>
+    <thead><tr><th scope="col">城区指标</th><th scope="col">无仓库</th><th scope="col">有仓库</th></tr></thead>
+    <tbody>
+     <tr><th scope="row">面包房覆盖（栋）</th><td>0</td><td>43</td></tr>
+     <tr><th scope="row">总收入</th><td>408</td><td>550</td></tr>
+     <tr><th scope="row">消防安全</th><td>+22</td><td class="negative">-114</td></tr>
+    </tbody>
+   </table>
+   <p class="note">以上为 Civitas 在阿文提诺区示例中开启「可用覆盖」后的估算。模型假定日常商品供应充足，收入未扣除维护费。这里的操作不会改动已保存的布局。</p>
+  </div>
+ </section>
+ <section class="practice">
+  <div>
+   <h2>能否让消防安全保持正值？</h2>
+   <p>打开《纪元 117》城市规划器，选择「不需要，使用文字标记」即可开始。在阿文提诺区左上方的空地放置一座 6 × 6 的仓库，点击面包房查看覆盖。尝试移动生产建筑或增设警备队，留意顶部的城区指标。</p>
+   <p>如果已经有自己的布局，先导出备份，再点击布局名称，选择「新建布局」和「打开示例城区」。</p>
+  </div>
+  <a class="start" href="./">打开城市规划器</a>
+ </section>
+ <p class="more">Civitas 是免费的开源《纪元 117》布局优化工具。你可以比较拉丁姆的公共服务覆盖，规划阿尔比恩的沼泽排水，或测试埃古普托斯的住宅布局。优化时可设定住宅阶层上限，并调整人口、收入等目标的优先级。</p>
+</main>
+<footer>非官方社区项目，使用 AI 辅助开发。 <a href="https://github.com/bryanchang0603/civitas-anno-117">GitHub</a></footer>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anno 117 bakery coverage and warehouse guide | Civitas</title>
+<meta name="description" content="See why a bakery can reach zero homes in Anno 117: Pax Romana. Toggle a warehouse in the same district and compare estimated income, fire safety and coverage.">
+<link rel="canonical" href="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<link rel="alternate" hreflang="en" href="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<link rel="alternate" hreflang="zh-Hans" href="https://bryanchang0603.github.io/civitas-anno-117/guide-zh.html">
+<link rel="alternate" hreflang="x-default" href="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:site_name" content="Civitas">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://bryanchang0603.github.io/civitas-anno-117/guide.html">
+<meta property="og:title" content="Anno 117 bakery coverage and warehouse guide | Civitas">
+<meta property="og:description" content="See why a bakery can reach zero homes in Anno 117: Pax Romana. Toggle a warehouse in the same district and compare estimated income, fire safety and coverage.">
+<meta property="og:image" content="https://bryanchang0603.github.io/civitas-anno-117/coverage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A warehouse allows the bakery to reach 43 of 68 homes in the sample district.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="guide.css">
+<script type="module" src="guide.mjs"></script>
+</head>
+<body>
+<header>
+ <nav>
+  <a href="./" class="brand">Civitas <small>ANNO 117</small></a>
+  <a href="guide-zh.html" lang="zh-Hans">简体中文</a>
+ </nav>
+</header>
+<main>
+ <div class="intro">
+  <p class="eyebrow">Anno 117: Pax Romana · Latium</p>
+  <h1>Why does my bakery reach zero homes?</h1>
+  <p>There are 68 homes and a paved road network in this district. The bakery has a road, but it needs a warehouse within hauling distance. Change just that one building to see what happens.</p>
+ </div>
+ <section id="example" data-state="after" aria-label="Warehouse comparison">
+  <div class="interactive" hidden>
+   <fieldset>
+    <legend>Warehouse access</legend>
+    <label><input name="warehouse" type="radio" value="0"><span>Without warehouse</span></label>
+    <label><input name="warehouse" type="radio" value="1" checked><span>With warehouse</span></label>
+   </fieldset>
+   <div id="map" aria-hidden="true"></div>
+   <div class="legend">
+    <span class="store">Warehouse</span>
+    <span class="bread">Bakery</span>
+    <span class="covered">Homes reached</span>
+   </div>
+   <div class="live">Homes reached by the bakery <output aria-live="polite"></output></div>
+  </div>
+  <div class="report">
+   <h2>One warehouse, four producers</h2>
+   <p>The same warehouse also serves the spinner, potter and olive press. All four start affecting nearby homes. Estimated gross income rises by 142, but district fire safety falls below zero.</p>
+   <table>
+    <thead><tr><th scope="col">District</th><th scope="col">Without</th><th scope="col">With</th></tr></thead>
+    <tbody>
+     <tr><th scope="row">Bakery reach (homes)</th><td>0</td><td>43</td></tr>
+     <tr><th scope="row">Gross income</th><td>408</td><td>550</td></tr>
+     <tr><th scope="row">Fire safety</th><td>+22</td><td class="negative">-114</td></tr>
+    </tbody>
+   </table>
+   <p class="note">These are Civitas estimates for the Aventine sample with operational coverage enabled. The model assumes regular goods are supplied and excludes upkeep. The comparison leaves your saved layout untouched.</p>
+  </div>
+ </section>
+ <section class="practice">
+  <div>
+   <h2>Can you keep fire safety positive?</h2>
+   <p>Open the Anno 117 city planner and choose text labels to start without game files. In the Aventine sample, place a 6 × 6 warehouse in the empty block at the top left. Select the bakery to check its reach, then try moving a producer or adding a Vigiles station. Watch the district totals as you edit.</p>
+   <p>Already using Civitas? Export your current layout before loading the sample. From the layout name, choose New layout and then Open sample district.</p>
+  </div>
+  <a class="start" href="./">Open the city planner</a>
+ </section>
+ <p class="more">Civitas is a free, open-source Anno 117 layout optimizer. Compare service coverage in Latium, plan marsh drainage in Albion, or test housing layouts in Aegyptus. You can set a residence ceiling and rank population, income and other goals.</p>
+</main>
+<footer>Unofficial community project. Built with AI assistance. <a href="https://github.com/bryanchang0603/civitas-anno-117">GitHub</a></footer>
+</body>
+</html>
