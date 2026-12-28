@@ -375,3 +375,32 @@ details.needGroup{margin:0 0 5px}
 .passResults tr.nextRound{border-top:2px solid #99af9d}
 #optimizer .passResults small{display:block;font-size:11px;margin:2px 0 0;line-height:1.3}
 @media(max-width:520px){.stageGrip{font-size:12px;gap:5px}.stageList button{min-width:26px;padding:3px}.passResults{font-size:11px}.goalFooter{flex-wrap:wrap}#goalMessage:not(:empty){flex-basis:100%}.goalFooter button{padding:7px 9px}}
+
+/* Optional game artwork on the first visit. */
+#iconWelcome{width:min(460px,94vw);max-height:94dvh;overscroll-behavior:contain}
+.welcomeBar{display:flex;align-items:center;gap:10px;padding:15px 18px 15px 26px;background:#163e34;color:var(--paper);border-bottom:3px solid #c7a96e}
+.welcomeBar>svg{color:#ebd6a9;width:26px;height:26px}
+.welcomeBar strong{font:600 23px Lora,serif;letter-spacing:-.8px;margin-right:auto}
+.welcomeBar #language{width:116px;max-width:38vw;font-size:14px}
+.welcomeBar button{padding:8px}
+.welcomeBar button:hover{background:#ffffff1a}
+.welcomeBody{padding:25px 28px 22px;line-height:1.5;overflow-wrap:anywhere}
+.welcomeBody h2{font:600 26px/1.25 Lora,serif;color:#163e34;letter-spacing:-.5px}
+#welcomeInfo{font-size:15px;margin:10px 0 16px}
+.welcomePath{display:flex;gap:10px;align-items:center;background:#edf2e9;border:1px solid #d5dfd1;border-radius:9px;color:#294f3e;padding:12px;font-size:14px}
+.welcomePath strong{white-space:nowrap}
+#welcomePrivacy,.welcomeLater{font-size:13px;color:#536457}
+#welcomePrivacy{margin:10px 0 20px}
+#welcomeStatus:not(:empty){color:var(--green);font-size:14px;margin-bottom:14px}
+#welcomeStatus.warning:not(:empty){color:#963f26}
+.welcomeBody button{min-height:44px;padding:10px 14px;font-size:15px}
+.welcomeBody button.active:hover{background:#154534}
+.welcomeSkip{border:1px solid #aebeb2;color:#1a4c3b;margin-top:10px}
+.welcomeLater{margin-top:13px;text-align:center}
+@media(max-width:480px),(max-height:580px){
+ .welcomeBar{padding:11px 10px 11px 18px;gap:6px}
+ .welcomeBar strong{font-size:20px}
+ .welcomeBody{padding:18px}
+ .welcomeBody h2{font-size:22px}
+ #welcomePrivacy{margin-bottom:13px}
+}

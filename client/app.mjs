@@ -11,6 +11,7 @@ import {speed,straight,traceRoute} from './engine.mjs'
 import {unlock,upgrade,gate,coords,hints,initMarsh,changeResearch,readTerrain,albionSample,flooded,isDrainTool,inside} from './drainage.mjs'
 import {bounds,lineBounds,pick,subtract,shift,moveArea,overlaps} from './edit.mjs'
 import {cacheImages,localImages,matchImages} from "./images.mjs"
+import {offerGameIcons} from './icon-welcome.mjs'
 import {layers,routes,xy,center,spec,sample} from './engine.mjs'
 const {buildings:B,technologies:T}=await fetch('data.json').then(r=>r.json())
 addUtilities(B)
@@ -745,7 +746,7 @@ board.onpointerup=board.onpointercancel=e=>{
 }
 board.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...point(e))};board.onauxclick=e=>e.preventDefault()
 window.onkeydown=e=>{
- if(modal.open||$('#optimizer').open||e.target.closest?.('#districtBar')&&[' ','Enter'].includes(e.key)||e.target.matches?.('input:not([type=checkbox]),select'))return
+ if($('dialog[open]')||e.target.closest?.('#districtBar')&&[' ','Enter'].includes(e.key)||e.target.matches?.('input:not([type=checkbox]),select'))return
  if(e.key===' '){space=true;e.preventDefault();return}
  if(e.ctrlKey||e.metaKey){if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();action(e.shiftKey||e.key==='y'?'redo':'undo')}return}
  if(mode==='picked'&&['Delete','Backspace','m','M'].includes(e.key)){e.preventDefault();groupEdit(e.key.toLowerCase()==='m'?'moveGroup':'deleteGroup');return}
@@ -890,11 +891,12 @@ let busy=false
 let lastRead=''
 function reportRead(message){
  lastRead=message
- if($('#imgMsg'))$('#imgMsg').textContent=messageText(message)
+ for(const output of $$('#imgMsg,#welcomeStatus'))output.textContent=messageText(message)
 }
 async function importRda(files){
  if(busy||!files.length)return
  busy=true
+ setImageControls()
  const skippedMsg=count=>count?' · '+stat('Skipped',count):''
  let entries=new Map(),summary=''
  try{
@@ -918,10 +920,10 @@ async function importRda(files){
   summary=()=>stat('Game icons',good)+(fail?' · '+stat('Unavailable',fail):'')+skippedMsg(skipped)+' · '
  }catch(e){
   reportRead(()=>joinLabels('Import failed',locale==='en'?e.message:'Invalid file','Resource File V2.2 · RDA'))
-  if(!$('#imgMsg'))tell('Open Game icons to view the import result.')
+  if(!$('#imgMsg')&&!$('#welcomeStatus'))tell('Open Game icons to view the import result.')
   return
- }finally{busy=false}
- await applyImages(entries,false,summary)
+ }finally{busy=false;setImageControls()}
+ return applyImages(entries,false,summary)
 }
 
 let cacheMessage='',cacheRetry=false
@@ -1006,6 +1008,7 @@ function imageMenu(message=lastRead){
 async function applyImages(entries,clear,summary=''){
  if(busy)return
  busy=true
+ setImageControls()
  reportRead('Checking images…')
  try{
   const temp=await readArt(entries)
@@ -1025,12 +1028,14 @@ async function applyImages(entries,clear,summary=''){
   if(modal.open&&$('#imgMsg'))imageMenu(msg)
   else tell(msg)
   if(!clear)await writeLocal(valid)
+  if(!clear&&cacheRetry)tell('Icons are available in this tab only.')
+  return true
  }catch(e){
   if(clear)localFailure(e)
   reportRead(()=>joinLabels(clear?'Could not remove browser copy':'Could not display images',e.name))
  }finally{busy=false;setImageControls()}
 }
 $('#images').onclick=()=>imageMenu()
-recover()
+recover().then(()=>offerGameIcons({images:custom,icon,tr,tell,read:file=>importRda([file])}))
 
 refresh(true);ready=true;new ResizeObserver(resize).observe(board);resize()

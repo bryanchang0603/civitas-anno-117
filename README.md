@@ -19,7 +19,9 @@ npm ci
 npm start
 ```
 
-**Plan a district.** Select a province, drag a row of residences, then choose a production building in Coverage. Click a residence for its individual sources or use Compare production to find homes reached by every selected type. In Albion, mark marsh and place sluice gates and channels. Public builds use text markers by default. To add your own artwork, open Game icons and select local images or your installation’s `maindata/ui.rda`. These files stay on your device. The public project contains no game archives, private backups or hosted account service.
+**Game icons are optional.** On your first visit, choose `maindata/ui.rda` from your Anno 117 installation or select **No thanks, use text labels**. Civitas reads the archive locally and saves only the decoded icons in your browser. You can import later from **Game icons**, where you can also choose individual images or a header logo. The public site includes no bundled game artwork, private account or cloud backup.
+
+**Plan a district.** Select a province, drag a row of residences, then choose a production building in Coverage. Click a residence for its individual sources or use Compare production to find homes reached by every selected type. In Albion, mark marsh and place sluice gates and channels.
 
 **Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. The coverage inspector lists individual effects. The optimizer also estimates totals under the assumptions below. Verify patch-specific behavior in game.
 
@@ -70,7 +72,9 @@ npm ci
 npm start
 ```
 
-**规划城区。** 选择行省，拖动放置一排住所，再从覆盖分析面板选择生产建筑。点击住所即可查看具体效果来源，使用生产覆盖对比功能可找出同时受到所有选定类型影响的住所。在阿尔比恩，可以标记沼泽、放置水闸并铺设排水渠。公开版默认使用文字标记。你可以通过游戏图标菜单导入本地图片或游戏安装目录中的 `maindata/ui.rda`。这些文件只保存在你的设备上，公开仓库不包含游戏资源包、私人备份或托管版的账户服务。
+**游戏图标可选。** 首次访问时，可以选择《纪元 117》安装目录中的 `maindata/ui.rda`，也可以点击「不需要，使用文字标记」。Civitas 在本机读取资源包，浏览器只缓存解码后的图标。之后仍可通过「游戏图标」导入资源包、单独的图片或页眉标志。公开版不附带游戏美术资源，也不提供私人账户或云端备份。
+
+**规划城区。** 选择行省，拖动放置一排住所，再从覆盖分析面板选择生产建筑。点击住所即可查看具体效果来源，使用生产覆盖对比功能可找出同时受到所有选定类型影响的住所。在阿尔比恩，可以标记沼泽、放置水闸并铺设排水渠。
 
 **理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
 

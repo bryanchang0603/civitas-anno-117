@@ -201,19 +201,42 @@ import {targets as iconTargets} from './client/archive.mjs'
  console.log('Passed local markers, 14 residence badges, game locale names, research, workforce imports and Chinese search')
 }
 
+import {rememberIconChoice,shouldOfferIcons} from './client/icon-welcome.mjs'
+import {iconLabels} from './client/icon-labels.mjs'
+{
+ const data=new Map(),storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)}
+ assert.ok(shouldOfferIcons(new Map(),storage))
+ assert.ok(shouldOfferIcons(new Map([['logo',{}]]),storage))
+ for(const id of [3141,2184])assert.equal(shouldOfferIcons(new Map([[id,{}]]),storage),false)
+ rememberIconChoice(storage)
+ assert.equal(shouldOfferIcons(new Map(),storage),false)
+ assert.equal(data.size,1)
+ const unavailable={getItem(){throw Error('Storage disabled')},setItem(){throw Error('Storage disabled')}}
+ assert.ok(shouldOfferIcons(new Map(),unavailable))
+ assert.doesNotThrow(()=>rememberIconChoice(unavailable))
+ assert.equal(shouldOfferIcons(new Map([[3141,{}]]),unavailable),false)
+ for(const lang of 'en de fr es it pt-BR pl ru ja ko zh-CN zh-TW'.split(' ')){
+  const labels=iconLabels(lang)
+  for(const key of Object.keys(iconLabels('en')))assert.ok(labels[key]?.trim(),lang+' missing '+key)
+  assert.ok(labels['Choose ui.rda from your game folder to see building and population icons in the planner.'].includes('ui.rda'))
+ }
+ console.log('Passed optional icon prompt, cached artwork, blocked storage and 12 languages')
+}
+
 // Check the visible markup and interpolated labels against every non-English locale.
 {
- const source=['app.mjs','index.html'].map(file=>readFileSync('client/'+file,'utf8')).join('\n')
+ const source=['app.mjs','index.html','icon-welcome.mjs'].map(file=>readFileSync('client/'+file,'utf8')).join('\n')
  const keys=new Set(['Coverage overlay','Game icons and logo','Select area','Albion drainage','Active channels','Private backup','New District','Aventine District','Fenwater'])
  for(const pattern of [/(?:\btr|\bstat|\btell|\bpopup)\('([^']+)'/g,/(?:aria-label|title|placeholder)="([a-zA-Z /]+)"/g, />([A-Z][a-zA-Z ,.:!?·0-9×’\-]+)</g]){
   for(const [,text] of source.matchAll(pattern)){
    const k=text.trim()
-   if(!['Taludas’s Layout Tool v3.0.2.4','Civitas','ANNO 117','MIT','Civitas · Anno 117 City Planner'].includes(k))keys.add(k)
+   if(!['Taludas’s Layout Tool v3.0.2.4','Civitas','ANNO 117','Anno 117 - Pax Romana','MIT','Civitas · Anno 117 City Planner'].includes(k))keys.add(k)
   }
  }
  for(const lang of 'de fr es it pt-BR pl ru ja ko zh-CN zh-TW'.split(' ')){
   const {ui,terms}=JSON.parse(readFileSync('client/locale/'+lang+'.json'))
-  for(const k of keys)assert.ok(ui[k]||terms[k],lang+' missing '+k)
+  const prompts=iconLabels(lang)
+  for(const k of keys)assert.ok(ui[k]||terms[k]||prompts[k],lang+' missing '+k)
  }
  console.log('Verified '+keys.size+' interface strings across all translated locales')
 }

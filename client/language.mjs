@@ -1,4 +1,5 @@
 import {stageLabels} from './stage-labels.mjs'
+import {iconLabels} from './icon-labels.mjs'
 const languages={en:'English',de:'Deutsch',fr:'Français',es:'Español',it:'Italiano','pt-BR':'Português (BR)',pl:'Polski',ru:'Русский',ja:'日本語',ko:'한국어','zh-CN':'简体中文','zh-TW':'繁體中文'}
 const picker=document.querySelector('#language')
 for(const [id,name] of Object.entries(languages))picker.add(new Option(name,id))
@@ -9,7 +10,7 @@ async function load(id){
  const r=await fetch('locale/'+id+'.json')
  if(!r.ok)throw Error('Language unavailable')
  const next=await r.json()
- data=next;ui={...next.ui,...stageLabels(id)}
+ data=next;ui={...next.ui,...stageLabels(id),...iconLabels(id)}
  document.documentElement.lang=picker.value=locale=id
 }
 let saved
