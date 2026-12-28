@@ -43,7 +43,8 @@ export function tradeoffs(host,result,apply,preview){
  buttons.forEach((button,i)=>button.onclick=()=>set(i))
  range.oninput=()=>set(Number(range.value))
  floor.oninput=filter
- filter()
+ if(result.search.strategy==='pipeline')set(result.selectedIndex)
+ else filter()
 }
 
 export function breakdown({parts,stats}){

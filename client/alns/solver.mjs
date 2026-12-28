@@ -23,11 +23,13 @@ import {integerRepair} from './integer.mjs'
 import {stripRepair} from './strips.mjs'
 import {networkRepair} from './network.mjs'
 
-const methods={integer:integerRepair,strip:stripRepair,network:networkRepair}
+import {facilityRepair} from './facilities.mjs'
+
+const methods={integer:integerRepair,strip:stripRepair,network:networkRepair,facilities:facilityRepair}
 const streetCount=plan=>Object.keys(plan.roads).length
 function measures(point){
  const s=point.stats
- return {homes:s.homes,people:s.people,covered:s.covered,income:s.totals.Money,roads:streetCount(point.layout)}
+ return {homes:s.homes,people:s.people,covered:s.covered,income:s.totals.Money,labor:s.totals.Labor,roads:streetCount(point.layout)}
 }
 export function createAlns(B,raw,options={},clock=()=>performance.now()){
  const start=clock(),elapsed=()=>Math.max(0,clock()-start)
@@ -108,7 +110,7 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
   if(!best&&q.buildRules&&current.operational!==false&&current.region===q.region){
    const raw=district(start,B)
    const {totals}=districtTotals(start,B,raw)
-   original={homes:raw.houses.length,people:totals.Population,income:totals.Money,covered:score(start,B,q,raw).covered,roads:streetCount(start)}
+   original={homes:raw.houses.length,people:totals.Population,income:totals.Money,labor:totals.Labor,covered:score(start,B,q,raw).covered,roads:streetCount(start)}
    // The user can change the ceiling when rebuilding a saved district.
    // Preserve its geometry and evaluate legal replacements on the same plots.
    const allowed=tiers(q)
@@ -164,10 +166,10 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
   const op=adaptive.pick(),key=op.name
   const parent=walk
   parent.gaps??=parent.grid.gaps()
-  const ctx={plan:parent.layout,q,B,road,grid:parent.grid,gaps:parent.gaps,analysis:parent.analysis}
+  const ctx={plan:parent.layout,q,B,pool,road,grid:parent.grid,gaps:parent.gaps,analysis:parent.analysis}
   const proposed=methods[key](ctx,op.attempts,expired,rng)
   let reward=false
-  const next=prepare(proposed)
+  const next=prepare(key==='facilities'?equip(proposed,B,q,pool):proposed)
   if(next){
    if(better(next.vec,best.vec)){
     areas[key]+=next.stats.homes-best.stats.homes

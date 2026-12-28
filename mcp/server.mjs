@@ -1,3 +1,4 @@
+import {stageNames,maxStages,maxRounds} from '../client/stage-settings.mjs'
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'
 import {z} from 'zod'
@@ -38,15 +39,17 @@ register('validate_layout','Check province, footprints, roads, storage routes, w
   args=>validate({buildRules:true,...args.layout}))
 register('analyze_layout','Default coverage excludes flooded or roadless sources and homes. Set layout.operational=false for potential reach. Counts negative effects too. Set detail=true for source distances and unmet goals.',
   {layout,required:goals,detail:z.boolean().default(false),paths:z.boolean().default(false)},args=>evaluate({buildRules:true,...args.layout},args.required,args.detail||args.paths,args.paths))
-register('optimize_layout','Generate a district or improve a feasible current layout with strategy alns. home is the highest allowed residence GUID. Lower tiers are allowed by default. Set exactTier to require a single class. required contains mandatory building types, or [] for automatic selection. Set requireBoosts false to score optional bonuses without demanding all priorities. Use excluded for hard bans, excludeNegative for penalty-only sources and allowOptional to mix in beneficial types. Pass tech names at the top level. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must each sum to more than zero across the district unless in allowNegative.',{
+register('optimize_layout','Generate a district or improve a feasible current layout with alns or pipeline. A pipeline feeds its best validated plan into each successive stage and round. home is the highest allowed residence GUID. Lower tiers are allowed by default. Set exactTier to require a single class. required contains mandatory building types, or [] for automatic selection. Set requireBoosts false to score optional bonuses without demanding all priorities. Use excluded for hard bans, excludeNegative for penalty-only sources and allowOptional to mix in beneficial types. Pass tech names at the top level. tolerance is the maximum percentage of people allowed to miss any required type. Priorities use Belief for faith, Money for revenue and Labor for workforce. Health, FireSafety and Happiness must each sum to more than zero across the district unless in allowNegative.',{
   compactRoads:z.boolean().default(false).describe('Remove redundant streets and fill safe gaps after the search. Skipped for moveOnly.'),
   budgetSeconds:z.int().min(0).max(300).default(0).describe('Total search time, checked between proposals. Zero runs the selected method’s quick pass plus extraTrials.'),
   extraTrials:z.int().min(0).max(10000).default(0).describe('Reproducible extra attempts after the quick pass. Do not combine with a positive time budget.'),
-  strategy:z.enum(['refine','moveOnly','templates','research','frontier','alns']).default('refine').describe('Independent methods. Original grid refinement, locked roads and source counts, extended templates, research with building-first annealing, or frontier to compare total population and gross income. ALNS uses adaptive integer, strip and road reconstruction under the requested priorities. Frontier overrides priority order and populationFirst.'),
-  terrain:z.enum(['dry','marsh','border']).optional().describe('Frontier or new ALNS layouts. Defaults to dry. Albion marsh or border requires Marsh Drainage in tech and places shoreline gates.'),
+  strategy:z.enum(['refine','moveOnly','templates','research','frontier','alns','pipeline']).default('refine').describe('Original, locked, templates, Research, Pareto frontier, ALNS or a pipeline. Standalone frontier uses population and income. Pipelines retain the chosen objective.'),
+  stages:z.array(z.enum(stageNames)).min(1).max(maxStages).optional().describe('Required with pipeline. Ordered stages, for example research, alns, frontier, alns. Repeats are allowed.'),
+  rounds:z.int().min(1).max(maxRounds).optional().describe('Repeat a pipeline with the best result so far. Defaults to one. The time budget is shared.'),
+  terrain:z.enum(['dry','marsh','border']).optional().describe('New frontier, ALNS or pipeline layouts. Defaults to dry. Albion marsh or border requires Marsh Drainage in tech and places shoreline gates.'),
   minPopulation:z.int().nonnegative().optional().describe('Frontier only. Select the highest-income point meeting this population floor. Does not change the search.'),
-  seed:z.int().min(1).max(2147483646).optional().describe('Research, frontier or ALNS. Private random stream, default 117.'),
-  current:layout.optional().describe('ALNS only. Improve this connected layout using its terrain, coverage and technology.'),
+  seed:z.int().min(1).max(2147483646).optional().describe('Research, frontier, ALNS or pipeline. Private random stream, default 117.'),
+  current:layout.optional().describe('ALNS or pipeline. Improve this connected layout using its terrain, coverage and technology.'),
   objective:settings.optional().describe('Required unless current has an objective. An explicit objective overrides the saved one.'),
   tech:layout.shape.tech,coverage:layout.shape.coverage,roadCost:layout.shape.roadCost,
   road:z.enum(['Dirt Road','Paved Road','Marble Road']).optional().describe('New streets use this material. Defaults to the first current road or paved roads.')

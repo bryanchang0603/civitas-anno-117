@@ -31,9 +31,9 @@ npm start
 
 **Reclaim space.** The web planner removes redundant road tiles and tests fully covered homes in available gaps after each completed search. Turn this off for raw comparisons. Locked roads and early stops skip the extra step. To improve an imported optimized district while keeping all existing buildings, use **Reclaim roads in current layout**. This action uses the saved objective and research. Review the before and after road counts, then apply or close the preview.
 
-**Choose an optimizer.** In Optimize, **Original · Independent** is the default. **Research · Flexible roads** places buildings before deriving a connected road network from the empty tiles. It uses simulated annealing, then removes roads while preserving access and effect distances. Its preview compares road tiles before and after pruning the same layout. The two searches never exchange layouts, random state or best scores. Read the [method and limitations](docs/RESEARCH.md) and [paired results](benchmarks/README.md#independent-solvers).
+**Choose the order.** Open **Optimize** and drag stages or use the arrow buttons. The default sequence runs Research followed by ALNS. Add Original or Pareto frontier, repeat a stage, or leave just one to run it independently. Set **Rounds** to repeat the sequence up to four times. Timed stages share one budget. Each stage receives the best feasible layout so far. The report shows the population, gross income and workforce retained after each stage. See the [search methods](docs/RECONSTRUCTION.md) and [independent experiments](benchmarks/README.md#independent-solvers).
 
-**Rebuild a district.** Choose **ALNS · Rebuild neighborhoods** for a new lot or **Improve current layout · ALNS** for a saved optimizer plan. The [reconstruction guide](docs/RECONSTRUCTION.md) explains integer packing, strip dynamic programming and road repair. Open **Building requirements** to review warehouse access, upgrades, shrine permits and aqueducts. The lot boundary can supply water by default. Blue lines show the route to the cistern. Check the preview before applying changes.
+**Rebuild a district.** Use **Generate layout** for a new lot or **Improve current layout** for an existing optimizer plan. ALNS can trade homes for production or public services, relocate facilities and reuse their old plots. Check the proposed changes and workforce shortages by class before applying. Open **Building requirements** to review warehouse access, upgrades, shrine permits and aqueducts. The lot boundary can supply water by default.
 
 **Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits. See [larger districts](benchmarks/DENSITY.md) for the effects of increasing the search budget, changing reach and repacking homes.
 
@@ -80,9 +80,9 @@ npm start
 
 **精简道路。** 网页版默认在搜索完成后移除多余道路，在空地尝试补建满足覆盖要求的住宅。可以关闭该选项以比较原始结果，锁定路网或提前停止时也会跳过。导入带优化目标的布局后，选择“精简当前布局的道路”即可保留所有原建筑，按已保存的目标和研究重新利用空地。确认预览中的道路格数和新增住宅数后再应用。
 
-**选择优化算法。** 打开“优化”，默认使用“原版 · 独立运行”。“研究版 · 自由路网”先放置建筑，再从空地中找出连通的候选路网。模拟退火搜索结束后，系统在保留建筑通路和效果传播距离的前提下精简道路。预览中的两项道路格数表示同一方案精简前后的变化。两种算法不会互相调用，也不会共享候选布局、随机数状态或最优结果。详见[算法与限制](docs/RESEARCH.md)及[对照测试](benchmarks/README.md#independent-solvers)。
+**设置优化顺序。** 打开“优化”，拖动各个阶段或使用上下箭头调整顺序。默认先运行研究版，再由 ALNS 重建街区。可加入原版或帕累托前沿，重复某个阶段，也可只保留一种算法单独运行。“轮数”最多为四轮，所有阶段共用搜索时限。每个阶段都接收至今最优的可行布局。报告会列出各阶段保留的人口、总收入和劳动力。详见[优化方法](docs/RECONSTRUCTION.md)和[独立测试](benchmarks/README.md#independent-solvers)。
 
-**重建街区。** 新地块可选择“ALNS · 街区重建”，已有优化目标的布局可点击“优化当前布局 · ALNS”。[重建说明](docs/RECONSTRUCTION.md)介绍整数规划、条带动态规划和道路重排。展开“建筑条件”可核实仓库、住所升级、神龛许可和水道。默认允许从地块边缘引水，蓝线表示连接到蓄水池的路线。确认预览后再应用。
+**重建街区。** 新地块使用“生成布局”，已有优化目标的布局可点击“优化当前布局”。ALNS 可以用生产建筑或公共服务设施替换部分住宅，迁移设施并重新利用腾出的地块。应用前请核对建筑增减和各阶层劳动力缺口。展开“建筑条件”可核实仓库、住所升级、神龛许可和水道。默认允许从地块边缘引水。
 
 **比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)及[大地块密度与搜索预算对比](benchmarks/DENSITY.md)。
 

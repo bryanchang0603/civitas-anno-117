@@ -11,7 +11,7 @@ export function makeTerrain(q,terrain,tech,road){
  if(!tech.includes(unlock))throw Error('Marsh Drainage')
  const {width:w,height:h}=q,limit=tech.includes(upgrade)?155:75
  const end=terrain==='border'?Math.floor(w/2):w
- const marsh={},channels={},gates=[],reserved=new Uint8Array(w*h)
+ const marsh={},channels={},gates=[]
  for(let y=0;y<h;y++)for(let x=0;x<end;x++)marsh[xy(x,y)]=true
  // The farthest tile at the head of the gate is at most sqrt(7²+3²) away.
  // A second gate at the opposite edge shares long channels at base capacity.
@@ -22,8 +22,18 @@ export function makeTerrain(q,terrain,tech,road){
   if(double)gates.push(gate(end-3,y-1))
   for(let x=3;x<end-(double?3:0);x++){
    channels[xy(x,y)]=true
-   reserved[y*w+x]=1
   }
+ }
+ return projectTerrain(q,{marsh,channels,gates},road,terrain==='border')
+}
+
+// Pipeline stages share the exact gate, marsh and channel map, including
+// imported terrain that does not match either synthetic preset.
+export function projectTerrain(q,{marsh={},channels={},gates=[]},road,border){
+ const {width:w,height:h}=q,reserved=new Uint8Array(w*h)
+ for(const k of Object.keys(channels)){
+  const [x,y]=k.split(',').map(Number)
+  reserved[y*w+x]=1
  }
  const gateCells=[]
  for(const g of gates)for(let j=g.y;j<g.y+3;j++)for(let i=g.x;i<g.x+3;i++){
@@ -77,11 +87,17 @@ export function makeTerrain(q,terrain,tech,road){
   if(network)return {...base,items:network.items.filter(o=>o.id!==9035),roads:network.roads}
  }
  function meets(layout){
-  if(terrain==='marsh')return true
-  // A valid border district has at least one wholly reclaimed home and one
-  // wholly dry home. A single building straddling the line cannot satisfy it.
-  return layout.items.some(o=>isHome(o)&&o.x+o.w<=end)&&
-   layout.items.some(o=>isHome(o)&&o.x>=end)
+  return !border||spansBorder(layout,marsh)
  }
  return {project,meets,marsh,channels,gates}
+}
+
+export function spansBorder(layout,marsh=layout.marsh){
+ if(!marsh)return false
+ function contains(o,wet){
+  if(!isHome(o))return false
+  for(let j=o.y;j<o.y+o.h;j++)for(let i=o.x;i<o.x+o.w;i++)if(!!marsh[xy(i,j)]!==wet)return false
+  return true
+ }
+ return layout.items.some(o=>contains(o,true))&&layout.items.some(o=>contains(o,false))
 }

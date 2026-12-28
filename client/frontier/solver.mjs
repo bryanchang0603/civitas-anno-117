@@ -23,7 +23,7 @@ import {makeRepairs,wheel} from './repair.mjs'
 
 export function createFrontier(B,raw,options={},clock=()=>performance.now()){
  const start=clock(),elapsed=()=>Math.max(0,clock()-start)
- const q=objective({...raw,priorities:['Money','Labor'],populationFirst:false},B)
+ const q=objective(options.pipeline?raw:{...raw,priorities:['Money','Labor'],populationFirst:false},B)
  const {budgetSeconds=0,extraTrials=0,seed=117,road='Paved Road',tech=[],
   coverage='radius',roadCost='weighted',name='Civitas',minPopulation=0,terrain='dry'}=options
  if(!Number.isInteger(budgetSeconds)||budgetSeconds<0||budgetSeconds>300||
@@ -31,7 +31,7 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   !Number.isInteger(seed)||seed<1||seed>2147483646||
   !Number.isSafeInteger(minPopulation)||minPopulation<0)throw Error('Invalid search budget')
  const base={road,tech,coverage,roadCost,name}
- const land=makeTerrain(q,terrain,tech,road)
+ const land=options.land??makeTerrain(q,terrain,tech,road)
  const screen=makeScreen(B,q,base,land)
  const catalog=eligible(B,q.region,q.home,tech,q)
  if(q.required.some(id=>!catalog.some(b=>b.d.id===id)))throw Error('Invalid building selection')
@@ -82,6 +82,12 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   const covered=new Set(t.coveredKeys)
   return {...t,layout,stats,parts,byHome,margins:bySite,uncovered:a.houses.filter(h=>!covered.has(h.x+','+h.y))}
  }
+ // Seed the actual archive so repair operators can modify the incoming plan.
+ if(options.handoff){
+  const t=options.handoff
+  front.consider({...t,origin:'handoff',attempt:0},p=>prepare(p,false))
+  bestCovered=t.stats.covered
+ }
  function step(){
   if(done||impossible||expired()){done=true;return false}
   attempts++
@@ -93,7 +99,7 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   if(blockStart&&attempts%12===0&&attempts>=blockStart&&attempts<blockStart+48){
    kind='blockStart';starts++;prune=true
    plan=blocks((attempts-blockStart)/12)
-  }else if(!points.length||attempts<=10||attempts%12===0){
+  }else if(!points.length||!options.handoff&&attempts<=10||attempts%12===0){
    if(!points.length&&attempts>=16&&attempts%3===1&&fallback===undefined){
     const ids=supportRoster(q,pool,tech)
     const goals=ids&&{...q,required:ids}

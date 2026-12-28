@@ -1,3 +1,4 @@
+import {optimizePipeline,runPipeline} from '../client/pipeline.mjs'
 import {addUtilities} from '../client/rules/catalog.mjs'
 import {ruleReport} from '../client/rules/checks.mjs'
 // Protocol-independent API. Reuse the web planner's engine, including research exceptions.
@@ -171,18 +172,24 @@ export function evaluate(raw,required,detail=false,paths=false){
     ...(detail?{perHome}:{})}
 }
 
-export function generate({objective,current,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,seed,minPopulation,terrain,compactRoads=false},signal){
+export function generate({objective,current,road,coverage,roadCost,tech,budgetSeconds,extraTrials,strategy,stages,rounds,seed,minPopulation,terrain,compactRoads=false},signal){
   const finish=r=>compactResult(r,buildings,{strategy,compactRoads,minPopulation})
-  if(current&&strategy!=='alns')throw Error('current requires alns')
+  if(current&&strategy!=='alns'&&strategy!=='pipeline')throw Error('current requires alns or pipeline')
+  if(strategy!=='pipeline'&&(stages!==undefined||rounds!==undefined))throw Error('stages and rounds require pipeline')
   const q=settings.parse(objective??current?.objective)
   q.buildRules??=true
-  if(strategy==='alns'){
+  if(strategy==='alns'||strategy==='pipeline'){
     if(minPopulation!==undefined)throw Error('minPopulation requires frontier')
     if(current&&terrain!==undefined)throw Error('Use terrain from the current layout')
     const start=current?normalize({...current,objective:q}):undefined
     const base=start??normalize({region:q.region,items:[],tech,coverage,roadCost})
     const opts={current:start,road,tech:base.tech,coverage:base.coverage,roadCost:base.roadCost,
       seed,budgetSeconds,extraTrials,terrain,compactRoads}
+    if(strategy==='pipeline'){
+      const options={...opts,stages,rounds}
+      const reduce=({alternatives,...rest})=>rest
+      return signal?runPipeline(buildings,q,options,()=>{},signal).then(reduce):reduce(optimizePipeline(buildings,q,options))
+    }
     return signal?runAlns(buildings,q,opts,()=>{},signal):optimizeAlns(buildings,q,opts)
   }
   const base=normalize({region:q.region,items:[],tech,coverage,roadCost})

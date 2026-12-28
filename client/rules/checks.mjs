@@ -43,7 +43,7 @@ export function checkServices(plan,B,state){
  // only emits radial effects. Use the same entrance sets and weighted fields
  // as the validator. All limits here are in integer thirds of a dirt tile.
  const links=[]
- if(haul.size)links.push({starts:storage.flatMap(o=>state.adjacent.get(o)),streets:distances,
+ if(haul.size)links.push({storage:true,starts:storage.flatMap(o=>state.adjacent.get(o)),streets:distances,
   targets:Array.from(haul,([o,t])=>({ends:state.adjacent.get(o),limit:3*t.limit}))})
  for(const [outlet,link] of water.supply??[]){
   links.push({starts:state.adjacent.get(outlet),streets:link.streets,

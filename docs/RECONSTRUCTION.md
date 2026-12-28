@@ -2,9 +2,17 @@
 
 ## Using the planner
 
-Choose **ALNS · Rebuild neighborhoods** for a new lot or **Improve current layout · ALNS** for a saved optimizer plan. A saved plan keeps its lot, priority order, coverage model, research, city status and drainage. Reconstruction uses the selected budget and the settings in **Building requirements**. Review the proposed buildings, removals and totals before pressing Apply. A saved plan with mixed housing, isolated roads or irreparable infrastructure can fail the starting check.
+**Optimizer order** starts with Research followed by ALNS for new installations. Drag rows or use the up and down buttons. Add stages with **+** and remove them with **×**. New stages go before a final ALNS by default. Place ALNS anywhere or add it again after a different optimizer. The browser remembers your order and round count locally.
+
+**Generate layout** starts from a new lot. **Improve current layout** starts from your saved optimizer plan. A saved plan keeps its lot, priority order, coverage model, research, city status and drainage. Reconstruction uses the selected budget and the settings in **Building requirements**. Review the proposed buildings, removals and totals before pressing Apply. A saved plan with isolated roads or irreparable infrastructure can fail the starting check.
 
 Expand **Building requirements** in the map inspector. Select an issue to center the affected building. A red outline indicates a failed check and a blue line shows an automatically routed water connection. Select a home to see the points it needed to reach its present class. The current standard provides information about the next upgrade. A home can already be valid when it has yet to qualify for the next level.
+
+## Feedback between stages
+
+The [pipeline](../client/pipeline.mjs) rechecks the full district and compares results in the requested priority order. On a tie it prefers fewer sources and finally fewer road tiles. Each stage receives the retained layout. Original uses its neighborhood moves, Research seeds its simulated annealing walk, Pareto seeds its archive, and ALNS starts rebuilding immediately. A new round takes the winner of the previous one and gives each randomized search a new seed. If a stage fails to improve the score the previous layout survives. A better first priority may cost income or labor. Check all three columns and the class balances in the results.
+
+A timed run divides the remaining time among the remaining stages, up to eight per round and four rounds. Finalizing a candidate and cleanup can run past a short deadline. Quick baseline uses each stage’s normal attempt count. A two-stage sequence repeated twice normally gets four quick passes. Stopping keeps completed work and skips future stages. In a combined search the frontier explores population and income under the same coverage requirements as every other stage. The chart is offered when the selected winner is on that frontier. Leave Pareto as the only stage for its independent income and population mode.
 
 ## Residence ceilings
 
@@ -25,6 +33,7 @@ New plans try combinations of street grids, building-first arrangements and larg
 | [Binary integer program](../client/alns/integer.mjs) | A connected pocket of up to 120 free tiles and optionally one neighboring home. Each 3 × 3 position has a binary choice. Each tile can belong to at most one home. | Branch-and-bound uses overlapping placements and tile residues as upper bounds. Flood searches reject unreachable frontage. The search has a node budget and uses road length to break ties. |
 | [Dynamic programming](../client/alns/strips.mjs) | Horizontal or vertical strips 3, 6, 9 or 12 tiles deep. It packs rows between side streets, then chooses successive street positions. | It estimates delivery distances from the retained street. Cross-links can change the actual score. The entire lot is scored again. |
 | [Road and building repair](../client/alns/network.mjs) | Shift a facility to open a pocket, or lift local homes and roads, reconnect components and fill accessible plots. | Candidate sites and routes are bounded. A repair can fail even when another feasible arrangement exists. |
+| [Facility changes](../client/alns/facilities.mjs) | Insert or move a factory or service, exchange a weak facility, or remove it and refill its plot. A single move can relocate a provider and add another type on its old plot. | Estimates use distinct effects, displaced households and the selected metric. Workforce estimates use class factors and added jobs. Final ranking uses gross workforce. Depot access, water, upgrades and safety are rechecked. |
 
 The [controller](../client/alns/solver.mjs) tries each operator once when the budget permits. Subsequent draws are proportional to the learned weights. Each update keeps 85% of the previous weight and 15% of a reward of 6 for a new best, 1 for a better working layout or 0.2 otherwise. Simulated annealing sometimes keeps a feasible temporary loss using the first differing priority. Every twelve repair attempts the search returns to the best known plan. The final choice follows the requested ordering with street count as a last tie-breaker. The optional cleanup can add another improvement after the operator statistics are recorded.
 
@@ -40,7 +49,9 @@ The [controller](../client/alns/solver.mjs) tries each operator once when the bu
 
 ## 规划与重建
 
-新建地块可选择“ALNS · 街区重建”，已有优化目标的布局可点击“优化当前布局 · ALNS”。系统保留原来的地块、优先级、科技与地形，允许在同一行省调整最高住宅阶层，并按本次预算检查仓库、供水和升级条件。算法会尝试拆掉一座住所打开封闭空间，用动态规划重新布置长条地带，或一起调整道路和周围建筑。每个候选方案都要重新计算整块地的覆盖和安全总值。预览会列出移除的设施，点击“应用布局”后才会替换原图。
+“优化顺序”默认先运行研究版，再运行 ALNS。拖动或点击箭头可调整顺序，使用加号和叉号可增减阶段。每轮最多八个阶段，最多四轮，所有轮次共用搜索时限。快速基准则按每个阶段的默认尝试次数分别运行。每一阶段接收当前最佳可行布局，下一轮也从上轮最佳布局继续。各阶段按照同一优先级比较，若某项优先级更高，其改善可能伴随其他指标下降。
+
+已有优化目标的布局可点击“优化当前布局”。ALNS 会估算新增覆盖与被替换住宅的损益，尝试迁移、增减或替换生产和公共服务设施，再检查仓库、供水、升级和安全条件。面板同时显示总劳动力、岗位需求和各阶层的缺口。系统保留原来的地块、优先级、科技与地形，允许在同一行省调整最高住宅阶层，并按本次预算检查仓库、供水和升级条件。算法会尝试拆掉一座住所打开封闭空间，用动态规划重新布置长条地带，或一起调整道路和周围建筑。每个候选方案都要重新计算整块地的覆盖和安全总值。预览会列出移除的设施，点击“应用布局”后才会替换原图。
 
 展开地图中的“建筑条件”可查看未满足的项目。蓝线表示规划的供水路线，默认可从地块边缘向蓄水池供水，公共集会广场和浴场还须在有效蓄水池的道路范围内。埃及集水坑需要独立的引水渠和水池。普通商品按供应充足计算，住所按实际晋升路线逐级检查公共服务与奇观分数，同一需求只算一次。未覆盖比例不能豁免升级要求。神龛许可留空表示数量未知，水源高差、农田、特殊地形、岛屿供给与实际解锁条件仍需在游戏内核实。
 

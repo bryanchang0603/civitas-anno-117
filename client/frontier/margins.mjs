@@ -66,11 +66,12 @@ export function insertionGain({layout,byHome},site,d,metric,net){
   return {fx:layer.fx,
    reaches:(h,edges)=>paths?edges.some(k=>paths.has(k)):distance(site,h)<=layer.r+1e-6}
  })
+ const amount=(attrs,h)=>metric==='Labor'?attrs.Population*profiles[h.id].labor:attrs[metric]
  let change=0
  const balances=q.safetyScope==='home'?null:empty()
  for(const [h,{total,seen,edges}] of byHome){
   if(h.x<site.x+site.w&&site.x<h.x+h.w&&h.y<site.y+site.h&&site.y<h.y+h.h){
-   change-=total[metric];continue
+   change-=amount(total,h);continue
   }
   if(balances)add(balances,total)
   let delta,applied
@@ -84,7 +85,7 @@ export function insertionGain({layout,byHome},site,d,metric,net){
    }
   }
   if(delta&&balances)add(balances,delta)
-  if(delta)change+=!balances&&guards.some(k=>!q.allowNegative.includes(k)&&total[k]+delta[k]<=1e-8)?-total[metric]:delta[metric]
+  if(delta)change+=!balances&&guards.some(k=>!q.allowNegative.includes(k)&&total[k]+delta[k]<=1e-8)?-amount(total,h):amount(delta,h)
  }
  if(balances&&change>0&&guards.some(k=>!q.allowNegative.includes(k)&&balances[k]<=1e-8))return 0
  return change

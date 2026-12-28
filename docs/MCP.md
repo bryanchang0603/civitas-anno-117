@@ -32,7 +32,7 @@ The seven tools are read-only. They accept JSON values, never file paths, and do
 | `example_layout` | `region` = `Roman` or `Celtic` | Editable example in `layout`. 可编辑的样例布局 |
 | `validate_layout` | `layout` | Rejects invalid geometry, reports flooding and channel capacity. 检查重叠、积水和水闸容量 |
 | `analyze_layout` | `layout`, optional `required`, `detail` | Coverage, road isolation and per-home gaps. 覆盖、路网及逐户缺项 |
-| `optimize_layout` | `objective` or saved `current` for ALNS, optional `compactRoads`, `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy`, `seed`, `minPopulation`, `terrain` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
+| `optimize_layout` | `objective` or saved `current` for ALNS or a pipeline, optional `stages`, `rounds`, `compactRoads`, `tech`, `coverage`, `road`, `roadCost`, `budgetSeconds`, `extraTrials`, `strategy`, `seed`, `minPopulation`, `terrain` | Generate a district and estimated population score. 生成新城区及人口覆盖估算。 |
 | `compare_layouts` | `layouts` (2–8), optional `required` | Scores in input order, with deltas from candidate 0. 按输入顺序返回各方案与首个方案的差异 |
 
 ## Example tool arguments · 调用参数示例
@@ -143,6 +143,22 @@ For ALNS, `space.before`, `space.after` and `space.added` report the initial roa
 对 ALNS 而言，`space.before`、`space.after` 和 `space.added` 分别表示初始道路格数、最终道路格数和整个优化过程净增的住宅数。其他算法只统计清理阶段的变化。`search.cleanupMs` 记录清理耗时，已包含在 `search.elapsedMs` 中。
 
 **City status.** Set `objective.cityLevel` to 0 for no modifier (default), 1–40 in Latium, 1–25 in Albion or 1–35 in Aegyptus. `objective.cityImpact` accepts 70, 100 (default), 125 or 150 for Easy, Normal, Advanced and Hard. `objective.romanisation` accepts `Roman`, `Mixed` or `Regional`. Latium always uses Roman and the other provinces default to Mixed. These settings apply to every optimizer and are saved in the returned objective. At positive levels, `stats.city` gives the active profile, population threshold and effects per home.
+
+### Ordered search
+
+Use `strategy: "pipeline"` with one to eight entries in `stages`. Each entry can be `refine`, `research`, `frontier` or `alns`. Repeated entries are supported. Supply either a new `objective` or a compatible saved `current` layout. Each pass receives the best validated district available. An invalid starting district needs ALNS first so it can attempt repairs.
+
+```js
+const args = {strategy: "pipeline", stages: ["research", "alns"], rounds: 2,
+  current: savedPlan, compactRoads: true, seed: 117, budgetSeconds: 0}
+const reply = await client.callTool({name: "optimize_layout", arguments: args})
+```
+
+The default is one round. The maximum is four. A positive `budgetSeconds` covers all passes together, with a check between proposals. At zero each stage gets its quick pass and a share of any `extraTrials`. Thus the example normally uses 256 attempts. For independent comparisons use individual strategies. A pipeline containing `frontier` preserves your priorities and compares all eligible frontier points. The standalone `minPopulation` setting is unavailable in pipelines.
+
+Read `search.stages` in execution order. Each record includes the round, method, seed, attempts, elapsed time and the retained `before` and `after` summaries. These include housing, population, gross income, gross labor, jobs, labor balance and roads. A first fresh stage starts with a null summary. An unchanged stage has `accepted: false`. A stopped sequence includes only stages that began. The server sends a single full layout and compact chart points when available.
+
+使用 `strategy: "pipeline"` 时，`stages` 指定一至八个阶段，可重复选择原版、研究版、帕累托前沿和 ALNS。`rounds` 指定一至四轮。各阶段继承上一步保留的最佳可行布局和原有优先顺序，共用总时限。快速基准为各阶段分配各自的默认尝试次数，额外次数由所有阶段平分。`search.stages` 的 `before` 和 `after` 可用于核对各阶段的人口、总收入、劳动力、岗位需求及道路变化。
 
 **Adaptive reconstruction.** Pass an exported plan as `current` for a saved lot. Its objective supplies the defaults. An explicit `objective` replaces the saved one. Keep the same province and one connected street network. The residence class is a ceiling unless `exactTier` is enabled. For a new lot omit `current` and provide an objective. Use `search.before`, `search.after`, `search.repairedInput` and `search.operators` to distinguish initial infrastructure changes, accepted improvements and optional cleanup.
 

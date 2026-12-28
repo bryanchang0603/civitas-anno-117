@@ -29,16 +29,20 @@ export function createResearch(B,raw,options={},clock=()=>performance.now()){
  const random=()=>((state=state*48271%2147483647)-1)/2147483646
  const {fresh,change}=proposals(q,pool,random,{road,tech,coverage,roadCost,name})
  let attempts=0,trials=0,improvements=0,lastImprovement=0,acceptedLosses=0,walks=0
- let best=null,vector=null,iterator=null,done=false,roadCount=null,retained=null
+ const {handoff,land}=options
+ let best=handoff??null,vector=best?rank(best.stats,q,best.sources):null
+ let iterator=null,done=false,roadCount=null,retained=null
  const limit=64+extraTrials
  const expired=()=>budgetSeconds?elapsed()>=1000*budgetSeconds:attempts>=limit
  function neighbor(current){
-  const layout=equip(current&&attempts>5&&attempts%32?change(current.layout):fresh(),B,q,pool)
+  let draft=current&&(handoff||attempts>5)&&attempts%32?change(current.layout):fresh()
+  if(land&&draft)draft=land.project(draft)
+  const layout=equip(draft,B,q,pool)
   if(!layout||!withinLimits(layout,q))return null
   const candidate=evaluateTrial(layout,B,q)
   if(!candidate)return null
   trials++
-  if(!candidate.stats?.passes)return null
+  if(!candidate.stats?.passes||land&&!land.meets(candidate.layout))return null
   const values=rank(candidate.stats,q,candidate.sources)
   if(better(values,vector)){
    best=candidate;vector=values;improvements++;lastImprovement=attempts
@@ -52,7 +56,7 @@ export function createResearch(B,raw,options={},clock=()=>performance.now()){
   if(done||impossible||expired()){done=true;return false}
   if(!iterator||attempts===5||attempts%192===0){
    // Alternate independent starts with reheating this experiment's own best.
-   const initial=best&&walks%3?{layout:best.layout,energy:-vector[0]}:null
+   const initial=best&&(walks%3||handoff&&walks===0)?{layout:best.layout,energy:-vector[0]}:null
    walks++
    iterator=annealIterator(initial,initial?.energy??0,{
     initialTemperature:Math.max(1,Math.abs(vector?.[0]??q.width*q.height/2)*.035),

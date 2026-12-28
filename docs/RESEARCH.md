@@ -1,10 +1,10 @@
 # Flexible roads experiment
 
-Choose **Optimize → Optimizer → Research · Flexible roads** or set `strategy` to `research` in [MCP](MCP.md#optimize_layout). The starting geometry is a blank rectangular lot. The solver can change the position, orientation and number of buildings, subject to the selected requirements. No road tile is fixed in advance. The preview reports the size of the provisional network and the size of the network kept for that same layout.
+In **Optimize**, keep **Research · Flexible roads** as the only stage and set Rounds to 1 or set `strategy` to `research` in [MCP](MCP.md#optimize_layout). The starting geometry is a blank rectangular lot. The solver can change the position, orientation and number of buildings, subject to the selected requirements. No road tile is fixed in advance. The preview reports the size of the provisional network and the size of the network kept for that same layout.
 
 ## What is independent?
 
-**Original · Independent** is still the default. Its [search](../client/optimizer.mjs) and [candidate generator](../client/search/candidates.mjs) retain the decisions from [7c3b28a](https://github.com/bryanchang0603/civitas-anno-117/commit/7c3b28a8aebc9409591c4dda2d3810fa674d68d4). The [research search](../client/research/solver.mjs) has its own proposal generator, random stream and best layout. Neither method uses the other's templates, candidate layouts, tuning state, scores from previous runs or fallback solver. The editor remembers the selected method locally.
+**Original** is available independently. Its [search](../client/optimizer.mjs) and [candidate generator](../client/search/candidates.mjs) retain the decisions from [7c3b28a](https://github.com/bryanchang0603/civitas-anno-117/commit/7c3b28a8aebc9409591c4dda2d3810fa674d68d4). The [research search](../client/research/solver.mjs) has its own proposal generator, random stream and best layout. In standalone mode neither method consumes layouts or search state from the other. An explicit [pipeline](RECONSTRUCTION.md) can pass a validated layout between stages. Random streams and search state stay separate.
 
 Both methods use the same catalog, eligibility rules, household checks, safe-home retention, coverage engine and ranking. This keeps the interpretation of an objective constant. [Regression tests](../mcp/research.test.mjs) check the original files against stored digests after reversing only the import and expression for the new shared city-level input and replay a fixed search before and after a research run. The [comparison runner](../benchmarks/independent.mjs) runs each optimizer in a separate process, then validates and scores returned layouts in the parent.
 
@@ -30,6 +30,6 @@ Both methods assume solid ground, full supply of ordinary goods and no advisors.
 
 ## 中文摘要
 
-“原版 · 独立运行”保留原有搜索逻辑并作为默认选项。“研究版 · 自由路网”单独生成候选方案，先摆建筑，再把所有空地视为可选道路。两种算法共用游戏规则、约束和评分标准，但不交换布局、搜索历史或随机数状态。对照测试分别在独立进程中运行，结果由同一套工具重新校验。
+只保留“原版”并运行一轮，即可独立使用原有搜索逻辑。组合运行时仅传递通过校验的布局。“研究版 · 自由路网”单独生成候选方案，先摆建筑，再把所有空地视为可选道路。两种算法共用游戏规则、约束和评分标准，但不交换布局、搜索历史或随机数状态。对照测试分别在独立进程中运行，结果由同一套工具重新校验。
 
 研究版使用开源模拟退火程序，在搜索中允许主目标暂时下降，并始终记录按完整目标排序的最佳可行方案。精简道路时，先保留沿路生效的正负效果所需的最短路径，再连接这些路径和各建筑的临街点。系统会重新检查通路、效果、距离和人口。预览中的道路格数对应同一布局精简前后的结果，不能用来直接比较两种算法。该方法无法保证道路最少或覆盖人口全局最优，也可能错过通过绕路避开负面效果的方案。
