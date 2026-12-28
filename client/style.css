@@ -88,3 +88,290 @@ details.needGroup{margin:0 0 5px}
 @media(max-width:1190px){header #images span,header #tech span{display:none}.brand{min-width:0}}
 @media(max-width:760px){#language{width:78px;font-size:12px}header button{padding:6px}.brand strong{display:none}header #export span{display:none}}
 @media(max-width:540px){.brand>img:first-child{max-width:25px}#language{width:65px}header{padding:0 4px}#project{flex:1}#techN{display:none}}
+
+/* District optimizer */
+#openGoals{border:1px solid #edce8f88;color:#ffdfa0}
+#openGoals svg{width:18px}
+#optimizer{width:min(1040px,96vw);max-height:94dvh;overflow:hidden}
+#optimizer[open],#goals{display:flex;flex-direction:column;min-height:0}
+#optimizer .mhead{padding:12px 21px}
+#optimizer h2{font:600 23px Lora,serif}
+#optimizer h3{font-size:14px;margin:14px 0 5px}
+#optimizer p,#optimizer small,#goalMessage{font-size:12.5px;line-height:1.45;color:var(--muted);margin:4px 0 8px}
+#endGoals{font-size:24px;line-height:1}
+.goalBody,#proposal:not([hidden]){display:grid;grid-template-columns: .95fr 1.05fr;min-height:0;overflow:auto}
+.goalBody>*,#proposal>*{min-width:0;padding:18px 22px}
+.goalConfig{max-height:calc(94dvh - 138px);overflow:auto}
+.goalBuildings{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:#f7f7ef}
+#optimizer .goalBuildings h3,#optimizer .goalResults h3:first-child{margin:0}
+#optimizer .goalBuildings .spread{align-items:baseline}
+#optimizer #chosenCount{font-size:12px;font-weight:550;color:var(--green);margin-top:8px}
+.pickTabs,.pickSearch{display:flex;gap:6px;align-items:center}
+.pickTabs{flex-wrap:wrap;border-bottom:1px solid #d9ddce;margin-bottom:10px}
+.pickTabs button{font-size:13px;color:var(--muted);font-weight:600;padding:8px 5px;border-bottom:2px solid transparent;border-radius:0}
+.pickTabs [aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.pickTabs .link{margin-left:auto;font-weight:500;color:var(--green)}
+#pickRules .goalFirst{margin-bottom:7px}
+#optimizer #pickGroup{width:32%;min-width:100px;flex:none;font-size:13px}
+#optimizer #goalList details{margin:0 0 5px;color:var(--ink)}
+#optimizer #goalList summary{padding:8px 10px;background:#e6ebdf;color:#234b39;border-radius:6px;font-weight:650}
+#goalList summary span{float:right;font-weight:500}
+#goalList h4{font-size:11px;color:#5b685d;margin:12px 4px 2px;letter-spacing:.06em;text-transform:uppercase}
+#goalList label>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#goalList em{font-style:normal;color:var(--muted);font-size:11px;white-space:nowrap}
+#optimizer #goalList select{width:28%;max-width:138px;min-width:96px;height:32px;margin:0;font-size:12px;padding:3px 4px}
+#goalList [data-status=Required]{background:#e4efe4}
+#optimizer #goalList [data-status=Required] select{border-color:#8eb299;color:#155439}
+#optimizer #goalList [data-status=Excluded] select{border-color:#d2aa97;color:#873818}
+#goalList .pickGain{color:#205e43}
+#optimizer input:disabled{background:#eee;color:#777}
+@media(max-width:420px){#optimizer #goalList label{gap:6px}#goalList .pickRow img{width:24px;height:24px}}
+#optimizer input:not([type=checkbox]),#optimizer select{display:block;width:100%;height:36px;min-width:0;border:1px solid #ccd1c6;border-radius:7px;padding:6px 8px;background:#fff;font-size:14px;margin-top:4px}
+#optimizer input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--green);margin:0}
+.goalPair,.goalTriple{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.goalTriple{grid-template-columns:1fr 1fr 1.35fr}
+#optimizer label{font-size:13px;font-weight:550;cursor:pointer;min-width:0}
+#priorities{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.priority,.priority label,.guardRow,.guardRow label,#goalList label,.goalFooter{display:flex;align-items:center;gap:6px}
+.priority{gap:1px;background:#f1f2ec;border-radius:6px;padding:3px 5px 3px 8px}
+.priority:has(:checked){background:#e3eee6;color:#174c39}
+.priority label{flex:1;overflow-wrap:anywhere}
+.priority button{padding:3px 5px}
+.priority b{font-size:11px;color:var(--green)}
+#optimizer details{margin-top:14px;font-size:13px;color:var(--green)}
+#optimizer summary{cursor:pointer}
+.guardRow{gap:10px;flex-wrap:wrap}
+#goalList{overflow:auto;flex:1 1 0;margin-top:10px;min-height:160px}
+#goalList label{padding:8px 4px;border-bottom:1px solid #dcded3;gap:10px}
+#goalList label:has(input:checked){background:#e0ecdf}
+#goalList img{width:32px;height:32px;object-fit:contain}
+#goalList small{display:block;margin:1px 0 0;font-weight:400;font-size:12px}
+.goalFooter{padding:12px 20px;border-top:1px solid var(--line);flex-shrink:0;gap:12px}
+#goalMessage{margin:0;flex:1}
+.goalFooter button{flex-shrink:0;padding:10px 16px}
+#optimizer [hidden],.previewing .goalConfig,.previewing .goalBuildings{display:none}
+.previewing .goalBody{display:block}
+#proposal:not([hidden]){grid-template-columns:1.4fr 1fr;padding:0}
+#proposal .lotPreview{background:#f3f3e9;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#proposal canvas{max-height:48dvh;width:100%;object-fit:contain;border-radius:6px;margin-bottom:12px}
+#proposal .lotPreview p{color:#205a46;margin:2px 0}
+.goalCard,.goalResults{font-size:13px;line-height:1.55}
+.goalCard{display:block;border:1px solid #c8dacd;background:#edf4eb;color:#214e3e;width:100%;padding:12px;margin:0 0 14px;text-align:left}
+.goalScore{display:flex;align-items:baseline;justify-content:space-between;color:var(--green);margin-top:4px}
+.goalScore strong{font:600 24px Lora,serif}
+.goalTrack{background:#e5e0d3;height:7px;border-radius:5px;overflow:hidden;margin:6px 0}
+.goalTrack i{display:block;height:100%;background:#398461}
+.goalWarn{color:#a44b27}
+@media(max-width:1140px){#openGoals span{display:none}#openGoals{padding:6px}}
+@media(max-width:760px){
+ .goalBody,#proposal:not([hidden]){display:block}
+ .goalConfig{max-height:none}.goalBuildings{border-left:none;border-top:1px solid var(--line)}
+ #goalList{flex:none;height:240px}
+ .goalBody>*,#proposal>*{padding:14px}
+ .goalFooter{padding:10px;flex-wrap:wrap;gap:4px}
+ #goalMessage:not(:empty){flex-basis:100%}
+ .goalFooter button{margin-left:auto}
+}
+@media(max-width:540px){header .brand{display:none}#project{flex:1}#optimizer{width:98vw}.priority label{gap:3px}#optimizer .priority label{font-size:12px}}
+.goalFirst{display:flex;gap:6px;align-items:center;color:var(--green)}
+.goalCard small,.goalCard>.goalWarn{display:block;font-size:12px;margin-top:5px}
+.budgetLine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid #cedbd0;background:#f0f6ed;border-radius:8px;color:#1c4e3e}
+#optimizer .budgetLine select{margin:0;width:auto;max-width:65%;height:32px;padding:3px 8px}
+#stopGoals{background:#e6efdf;color:#174c39}
+#goalMessage progress{display:block;height:6px;width:100%;margin-top:6px;accent-color:var(--green)}
+.searchLine{color:var(--ink);font-variant-numeric:tabular-nums}
+.searchReport{width:100%;max-width:350px;font-size:13px;line-height:1.7;border-top:1px solid #d6dacd;padding-top:9px;margin-top:8px}
+.lockRoster{margin-top:7px;line-height:1.4}
+.lockRoster:has(:disabled){color:var(--muted)}
+#optimizer .methodLine select{font-weight:600;color:#1c4e3e}
+#optimizer .methodLine p{margin:5px 0 10px}
+.searchReport .spread{gap:12px}
+.searchReport .spread b{white-space:nowrap}
+
+/* City status and discrete population / income trade-offs */
+#cityDetail{background:#f1f4e9;padding:9px 12px;border-radius:8px;margin-bottom:10px}
+#optimizer #cityEffects{margin:4px 0 0;color:#294e3f;font-variant-numeric:tabular-nums}
+#optimizer select:disabled{color:var(--muted);background:#f6f5ee}
+.goalPair:has(select[name=cityLevel]){align-items:end}
+#proposal canvas{position:static;height:auto;display:block;touch-action:auto}
+#proposal .lotPreview:has(#tradeoffs:not([hidden])){justify-content:flex-start}
+.chosenPlot{width:100%;min-width:0;text-align:center}
+#proposal.noSelection .chosenPlot,#proposal.noSelection .goalResults{display:none}
+#tradeoffs{width:100%;font-size:13px;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:10px;border:1px solid #d6dacd;padding:12px 16px;margin-bottom:14px}
+#tradeoffs output{font-weight:600;color:var(--green)}
+.pricePlot{font-size:12px;color:#496858;margin:6px 0 10px}
+.pointField{position:relative;height:82px;border-left:1px solid #b5c7b8;border-bottom:1px solid #b5c7b8;margin:8px 9px;background:repeating-linear-gradient(to top,#e2eae2 0 1px,transparent 1px 25%)}
+.pointField .incomeLow{position:absolute;left:4px;bottom:1px;color:var(--muted);pointer-events:none}
+#tradeoffs .pointField button{position:absolute;transform:translate(-50%,-50%);border:1.5px solid white;width:12px;height:12px;padding:0;border-radius:50%;background:#327b64;min-height:0}
+#tradeoffs .pointField button[aria-pressed=true]{box-shadow:0 0 0 3px #dcb46972;background:#a7670c;width:15px;height:15px;z-index:1}
+#tradeoffs .pointField button:disabled{opacity:.25}
+#tradeoffs .pointField button:focus-visible,#tradeoffs .pointField button:hover:not(:disabled){outline:2px solid #284e39;z-index:2}
+.choiceRow{display:grid;grid-template-columns:1fr 1.2fr;gap:20px}
+#tradeoffs input[type=range]{accent-color:var(--green);padding:0;cursor:pointer;background:none;border:none}
+#tradeoffs input:invalid{border-color:#a44b27}
+#tradeoffs .goalWarn:not([hidden]){display:block;margin-top:6px}
+#proposal:has(#tradeoffs:not([hidden])) canvas{max-height:clamp(155px,calc(94dvh - 510px),34dvh)}
+.incomeParts{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;text-align:right}
+.incomeParts th,.incomeParts td{padding:5px 4px}
+.incomeParts th[scope=row]{text-align:left;font-weight:500}
+.incomeParts thead{color:var(--muted);font-size:12px;border-bottom:1px solid var(--line)}
+.incomeParts tfoot{font-weight:650;font-size:16px;background:#e6f0e4;color:var(--green)}
+@media(max-width:700px){
+ #proposal .lotPreview{padding:12px}
+ #tradeoffs{padding:10px}
+ .choiceRow{gap:12px;align-items:end}
+}
+#compactCurrent{padding:6px 0;color:var(--green);font-size:13px}
+.roadReport{margin-bottom:10px;padding:8px 12px;background:#edf4eb;color:#214e3e;border-radius:7px}
+
+/* Live district ledger */
+#districtBar,.districtReport{font-variant-numeric:tabular-nums;--gain:#196749;--loss:#ad382b;--zero:#935d10}
+#districtBar{
+ display:grid;grid-template-columns:clamp(112px,9vw,166px) minmax(0,42fr) minmax(0,48fr) 36px;
+ align-items:center;gap:8px;padding:7px 14px;flex:none;background:#fafaf3;
+ border-bottom:1px solid #c9d2c4;box-shadow:0 2px 6px #172d2109;position:relative;z-index:2
+}
+#districtBar button{padding:2px 4px;gap:2px;line-height:1.2;white-space:nowrap}
+#districtBar button:hover{background:#e9efe4}
+#districtBar button:focus-visible{outline-offset:-2px}
+#districtBar :is(.peopleTotal,.summaryStat){flex-direction:column}
+#districtBar .peopleTotal{align-items:flex-start;padding-left:6px;color:var(--green);min-height:68px}
+.peopleTotal>span,.laborClass>span,.districtReport th>div{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:650}
+.peopleTotal svg{width:16px;height:16px}
+.peopleTotal strong{font-size:24px;line-height:1.1;letter-spacing:-.5px}
+.peopleTotal small,.summaryStat>span,.laborLegend{font-size:12px;color:#536458;font-weight:500}
+.peopleTotal small,.summaryStat>span,.laborClass>span>span:last-child{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.laborSummary,.districtStats{display:flex;min-width:0;overflow-x:auto;scrollbar-width:thin;align-items:stretch}
+.laborSummary{border-inline:1px solid #d6dbcf;padding:0 8px}
+.laborLegend{display:flex;flex-direction:column;justify-content:flex-end;padding:0 8px 2px 2px;line-height:20px}
+#districtBar .laborClass{display:grid;grid-template-rows:24px 20px 20px;gap:0;place-items:center;grid-template-columns:minmax(0,1fr);flex:1;min-width:max-content}
+.laborClass>span{max-width:100%;width:100%;min-width:0;justify-content:center;contain:inline-size}
+.laborClass>span>span:last-child{min-width:0}
+.classMark{display:inline-grid;place-items:center;width:22px;height:22px;flex-shrink:0;border-radius:50%;background:#295c4e}
+.classMark img{width:82%;height:82%;object-fit:contain;filter:brightness(0) invert(1)}
+@media(min-width:1121px) and (max-width:1520px){
+ #districtBar:has(.laborClass:nth-of-type(5)){grid-template-columns:clamp(112px,9vw,166px) minmax(0,46fr) minmax(0,44fr) 36px}
+ .laborClass>span{font-size:11px;gap:3px}
+}
+.laborClass strong{font-size:15px}
+.laborClass b{font-size:13px;font-weight:650}
+:is(#districtBar,.districtReport) .gain{color:var(--gain)}
+:is(#districtBar,.districtReport) .loss{color:var(--loss)}
+:is(#districtBar,.districtReport) .zero{color:var(--zero)}
+#districtBar .summaryStat{flex:1;min-width:0;gap:3px}
+.summaryStat svg{color:#386858}
+.summaryStat.loss svg,.summaryStat.zero svg{color:inherit}
+.summaryStat[data-summary=Money] svg,.summaryStat[data-summary=Prestige] svg{color:#996614}
+.summaryStat strong{font-size:clamp(14px,1.25vw,19px);line-height:21px}
+#districtBar .reportButton{width:34px;height:34px;border:1px solid #cbd8c9;color:var(--green)}
+#modal:has(.districtReport){width:min(900px,96vw)}
+.districtReport .reportBasis{font-size:14px;color:var(--green);margin-bottom:12px;font-weight:650}
+.reportScroll{overflow:auto;border:1px solid var(--line);border-radius:8px}
+.districtReport table{width:100%;font-size:14px;border-spacing:0;text-align:right;white-space:nowrap}
+.districtReport th,.districtReport td{padding:6px 10px;border-bottom:1px solid #e6e8df}
+.districtReport tbody tr:last-child>*{border-bottom:0}
+.districtReport th:first-child{text-align:left;position:sticky;left:0;background:var(--paper)}
+.districtReport th>div{justify-content:flex-end;font-size:13px}
+.districtReport thead th,.districtReport thead th:first-child,.districtReport td:first-of-type{background:#f0f3ec;color:#254c3c;font-weight:650}
+.districtReport thead th{padding-block:10px}
+.districtReport tbody th{font-weight:500}
+.districtReport :is(th,td).highlight,.districtReport tr.highlight>*{background:#f8efd9}
+.districtReport p{color:#526357;font-size:13px;margin:12px 0 0}
+@media(max-width:1280px){
+ #districtBar{padding-inline:8px;gap:4px}
+ .laborSummary{padding-inline:5px}
+ .laborLegend{padding-right:3px}
+ .laborClass>span{font-size:11px;gap:3px}
+ #districtBar .laborClass{min-width:58px}
+}
+@media(max-width:1120px){
+ .laborClass>span>span:last-child{display:none}
+ .summaryStat>span,.laborLegend{font-size:11px}
+ #districtBar .summaryStat{padding-inline:1px}
+}
+@media(max-width:940px){
+ #districtBar{grid-template-columns:112px minmax(0,1fr) 36px;padding:4px 8px;row-gap:3px}
+ .districtStats{grid-row:2;grid-column:1/-1;border-top:1px solid #d6dbcf;padding-top:3px}
+ #districtBar .summaryStat{display:grid;grid-template-columns:auto minmax(0,max-content);justify-content:center;column-gap:5px;row-gap:2px}
+ .summaryStat svg{width:16px;height:16px}
+ .summaryStat>span{grid-column:1/-1}
+ .laborClass>span>span:last-child{display:block}
+}
+@media(max-width:700px){
+ .laborClass>span>span:last-child{display:none}
+ #districtBar{grid-template-columns:94px minmax(0,1fr) 30px;padding-inline:4px}
+ #districtBar .peopleTotal{padding-left:2px}
+ .peopleTotal strong{font-size:20px}
+ #districtBar .reportButton{width:29px}
+ .laborSummary{padding-inline:1px}
+ #districtBar .laborClass{min-width:44px;padding-inline:2px}
+ #modal:has(.districtReport) .inside{padding:12px}
+}
+@media(max-width:540px){
+ #districtBar{grid-template-columns:80px minmax(0,1fr) 28px;gap:3px}
+ #districtBar .peopleTotal{min-height:60px}
+ .peopleTotal>span,.peopleTotal small,.laborLegend{font-size:10px}
+ .peopleTotal>span{gap:2px}
+ .laborLegend{max-width:68px;line-height:18px;padding-right:1px}
+ .laborLegend>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #districtBar .laborClass{grid-template-rows:21px 18px 18px;min-width:max-content;padding-inline:3px}
+ .laborClass strong,.laborClass b{font-size:12px}
+ .laborClass .classMark{width:19px;height:19px}
+ #districtBar .summaryStat{display:flex;gap:1px;min-width:max-content;padding-inline:2px}
+ .summaryStat>span{display:none}
+ .summaryStat strong{font-size:12px;line-height:16px}
+ .districtReport table{font-size:13px}
+ .districtReport th,.districtReport td{padding:6px}
+}
+
+/* Existing layouts use their saved objective, independent of the new-lot form. */
+.rebuildActions{padding:10px 12px 1px;background:var(--tint);border:1px solid #cbdacb;border-radius:9px;margin:10px 0 0}
+#improveCurrent{color:var(--green);padding:3px 0 3px;font-weight:700;white-space:normal;text-align:left}
+#optimizer .rebuildActions p{color:#496051}
+.alnsReport{font-variant-numeric:tabular-nums}
+.alnsReport .spread:has(small){border-top:1px solid #ced7c8;margin-top:8px;padding-top:6px}
+#optimizer .alnsReport small{margin:0}
+#proposal .lotPreview:has(.alnsReport){justify-content:flex-start}
+#proposal .lotPreview:has(.alnsReport) canvas{max-height:39dvh}
+.ruleCard,.ruleSettings{background:#f5f6ec;border-radius:9px;border:1px solid #d2dac9;margin:5px 0 12px;padding:9px 11px;color:#29483d;font-size:12px}
+.ruleCard summary,.ruleSettings summary{cursor:pointer;line-height:1.45;font-weight:700}
+.ruleCard summary b{float:right}
+.ruleCard small,.ruleCard p,.ruleSettings p{display:block;color:#5c695e;font-size:11px;line-height:1.4;margin:8px 0 4px}
+.ruleCard .spread{font-variant-numeric:tabular-nums;margin:5px 0}
+.ruleCard .ruleWarn{color:#a23f28;font-weight:700}
+.ruleList{max-height:152px;overflow:auto}
+.ruleIssue{width:100%;border-top:1px solid #d9decc;padding:6px 2px;text-align:left;white-space:normal;display:grid;gap:2px;font-size:11px}
+.ruleIssue b{color:#913e2a}
+.ruleStage{border-left:2px solid #88a890;padding-left:8px;font-size:11px;margin:6px 0}
+.ruleSettings input[type=number]{width:100%}
+.rulePermits{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+.rulePermits input{font:inherit;width:42%;background:#fffdf5;border:1px solid #d1d7c5;border-radius:6px;padding:6px}
+
+/* Ordered optimization passes */
+.stageEditor{border:1px solid #cbd9cc;border-radius:11px;padding:9px 11px 6px;background:#f4f7ef;margin:12px 0;color:var(--green);font-size:14px}
+#optimizer .stageEditor label{display:flex;align-items:center;gap:7px}
+#optimizer .stageEditor select{width:auto;height:28px;font-size:13px;padding:2px 4px;margin:0}
+.stageList{list-style:none;margin:8px 0;padding:0;display:grid;gap:5px}
+.stageList li,.stageGrip{display:flex;align-items:center}
+.stageList li{position:relative;border:1px solid #d6dfd2;border-radius:7px;background:var(--paper);padding:2px 4px;transition:transform .13s}
+.stageList li.dragging{z-index:2;transition:none;border-color:var(--green);box-shadow:0 4px 12px #123f2933}
+.stageGrip{min-width:0;flex:1;gap:9px;touch-action:none;user-select:none;cursor:grab;font-weight:600;font-size:13px;min-height:32px;overflow-wrap:anywhere}
+.dragging .stageGrip{cursor:grabbing}
+.stageGrip i{width:10px;height:15px;flex:none;margin-left:5px;background:radial-gradient(circle,#82978a 1.1px,transparent 1.5px) 0 0/5px 5px}
+.stageGrip b{font-size:12px;width:21px;height:21px;border-radius:50%;background:#e3eee4;display:grid;place-items:center;flex:none}
+.stageList li[data-stage=alns] .stageGrip b{background:#205a46;color:white}
+.stageList button{font-size:16px;min-width:30px;padding:4px 6px}
+.stageList button[data-remove]{font-size:20px;color:#826456}
+.addStages{display:flex;flex-wrap:wrap;gap:5px}
+.addStages button{border:1px dashed #a9bfab;font-size:12px;padding:5px 7px;background:#fbfdf6}
+#optimizer #stageHelp{font-size:12px;margin:7px 0 2px}
+#proposal .lotPreview:has(.passResults){justify-content:flex-start}
+#proposal .lotPreview:has(.passResults) canvas{max-height:35dvh}
+#proposal .searchReport:has(.passResults){max-width:100%}
+.passResults{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;margin:9px 0}
+.passResults th,.passResults td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere;line-height:1.35}
+.passResults th:first-child{text-align:left;width:36%}
+.passResults thead{color:#456755}
+.passResults tr.nextRound{border-top:2px solid #99af9d}
+#optimizer .passResults small{display:block;font-size:11px;margin:2px 0 0;line-height:1.3}
+@media(max-width:520px){.stageGrip{font-size:12px;gap:5px}.stageList button{min-width:26px;padding:3px}.passResults{font-size:11px}.goalFooter{flex-wrap:wrap}#goalMessage:not(:empty){flex-basis:100%}.goalFooter button{padding:7px 9px}}

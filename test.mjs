@@ -217,3 +217,66 @@ import {targets as iconTargets} from './client/archive.mjs'
  }
  console.log('Verified '+keys.size+' interface strings across all translated locales')
 }
+
+import {district,inspectInfrastructure} from './client/infrastructure.mjs'
+import {traceRoute} from './client/engine.mjs'
+{
+ const intact=district(fen,B)
+ assert.equal(intact.state.checks.passed,true)
+ assert.equal(intact.sources[0].hits.size,30)
+ const two=structuredClone(fen)
+ delete two.channels['-6,0']
+ const damaged=district(two,B)
+ assert.equal(damaged.state.checks.drainage,false)
+ assert.equal(damaged.state.water.disconnected,22)
+ assert.equal(damaged.sources[0].hits.size,0)
+ assert.equal(damaged.houses.length,36)
+ assert.equal(district({...two,operational:false},B).sources[0].hits.size,30)
+ two.channels['-6,0']=true
+ assert.equal(district(two,B).sources[0].hits.size,30)
+ const over={...canal,tech:[unlock],gates:[gate(-3,-1),gate(200,-1)]}
+ const problem=inspectInfrastructure(over)
+ assert.equal(problem.water.excess,60) // spare capacity on a separate network is unavailable
+ assert.equal(problem.checks.drainage,false)
+ assert.equal(inspectInfrastructure({...over,tech:[unlock,upgrade]}).checks.drainage,true)
+ assert.equal(inspectInfrastructure({...over,tech:[]}).locked,true)
+}
+// Independent relaxation oracle for both cost models, with negative coordinates,
+// mixed materials, competing paths, unreachable islands and fractional budgets.
+{
+ const o={x:-1,y:-1,w:2,h:2}
+ let seed=117
+ const random=n=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)%n
+ for(let run=0;run<24;run++){
+  const roads={},weights={}
+  for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
+   if((i>=-1&&i<=0&&j>=-1&&j<=0)||random(7)<2)continue
+   const k=xy(i,j),kind=random(4)
+   roads[k]=['Dirt Road','Marsh Walkway','Paved Road','Marble Road'][kind]
+   weights[k]=kind<2?3:2
+  }
+  for(const cost of ['weighted','uniform']){
+   const budget=12+random(20),actual=routes(o,roads,budget/3,cost)
+   const expected=new Map(),starts=new Set(['-2,-1','-2,0','1,-1','1,0','-1,-2','0,-2','-1,1','0,1'])
+   let changed=true
+   while(changed){
+    changed=false
+    for(const k of Object.keys(roads)){
+     const [x,y]=k.split(',').map(Number)
+     const best=starts.has(k)?0:Math.min(...[xy(x,y+1),xy(x,y-1),xy(x+1,y),xy(x-1,y)].map(t=>expected.get(t)??Infinity))
+     const d=best+(cost==='uniform'?3:weights[k])
+     if(d<=budget&&d<(expected.get(k)??Infinity)){expected.set(k,d);changed=true}
+    }
+   }
+   assert.deepEqual(actual,expected)
+   for(const [end,d] of actual){
+    const {path,distance}=traceRoute({streets:actual},[end],roads,cost)
+    assert.equal(distance,d/3)
+    assert(starts.has(path[0]))
+    assert.equal(path.at(-1),end)
+    assert.equal(path.reduce((n,k)=>n+(cost==='uniform'?3:weights[k]),0),d)
+   }
+  }
+ }
+ console.log('Verified 48 road cost fields against independent relaxation and checked Albion network failure and recovery')
+}

@@ -1,12 +1,19 @@
+import {addUtilities,intakes} from './rules/catalog.mjs'
+import {ruleSummary,drawRoutes} from './rules/panel.mjs'
+import {statusBar} from './status-bar.mjs'
+import {openObjectives,objectiveCard} from './objectives.mjs'
+import {objective} from './optimizer.mjs'
 import {iconURL,peopleRecords,badge} from './residents.mjs'
 import {tr,display,level,translateUI,locale} from './language.mjs'
 import {byNeed,needGroups,stageName,matchesBuilding,productText} from './catalog.mjs'
-import {speed,straight} from './engine.mjs'
-import {unlock,upgrade,gate,coords,hints,initMarsh,drainage,changeResearch,readTerrain,albionSample,streets,flooded,isDrainTool,inside} from './drainage.mjs'
+import {district} from './infrastructure.mjs'
+import {speed,straight,traceRoute} from './engine.mjs'
+import {unlock,upgrade,gate,coords,hints,initMarsh,changeResearch,readTerrain,albionSample,flooded,isDrainTool,inside} from './drainage.mjs'
 import {bounds,lineBounds,pick,subtract,shift,moveArea,overlaps} from './edit.mjs'
 import {cacheImages,localImages,matchImages} from "./images.mjs"
-import {layers,routes,xy,center,analyze,spec,sample} from './engine.mjs'
+import {layers,routes,xy,center,spec,sample} from './engine.mjs'
 const {buildings:B,technologies:T}=await fetch('data.json').then(r=>r.json())
+addUtilities(B)
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+icons[n]+'</svg>',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 translateUI(()=>{
  regions.Roman=tr('Latium');regions.Celtic=tr('Albion');regions.Egyptian=tr('Aegyptus')
@@ -29,6 +36,7 @@ function img(d){
  return '<span class="homeArt">'+image+'<span class="medal" title="'+esc(level(d))+'"><img draggable="false" alt="'+esc(level(d))+'" src="'+src+'"></span></span>'
 }
 const label=d=>locale==='en'?display(d).replace(' Residence',''):display(d),fmt=x=>Number(x.toFixed(2)),pct=(n,total)=>total?Math.round(100*n/total):0
+const updateBar=statusBar($('#districtBar'),{B,custom,esc,icon,popup})
 const board=$('#board'),ctx=board.getContext('2d'),modal=$('#modal'),key='civitas.layout.v1'
 let compare=[];let p={...sample(B),sampleTitle:'Aventine District'},a,selected=null,mode='select',build=null,rotation=false,view=3174,overlay=true,grid=true,undo=[],redo=[],ghost=null,drag=null,space=false,w,h,z,cx=0,cy=0,timer,road='Paved Road',ready=false
 try{let v=JSON.parse(localStorage.getItem(key));if(v?.region){
@@ -81,9 +89,12 @@ function save(){try{localStorage.setItem(key,JSON.stringify(p))}catch{tell('Loca
 function restore(from,to){if(!from.length)return;let before=p.name;to.push(JSON.stringify(p));p=JSON.parse(from.pop());if(p.name!==before)fit();reset();refresh(true)}
 function reset(){group=offset=cursorTile=null;selected=build=ghost=drag=null;mode='select';rotation=false;status()}
 function refresh(catalog=false){
- if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);water=drainage(p);streetMap=streets(p,water);a=analyze({...p,roads:streetMap},B);compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
+ if(!p.scopeVersion){p.coverage='radius';p.scopeVersion=2}p.coverage=current();initMarsh(p);p.operational=p.operational!==false;p.roadCost=p.roadCost==='uniform'?'uniform':'weighted'
+ p.buildRules=true
+ if(p.objective)p.objective.buildRules=true
+ a=district(p,B);water=a.state.water;streetMap=a.state.roads;compare=compare.filter(id=>a.types.has(id));if(view!==0&&!a.types.has(view))view=a.sources.find(s=>s.fx.length)?.o.id||0
  $('#project').innerHTML='<span>'+esc(p.sampleTitle?tr(p.sampleTitle):p.name)+'</span>'+icon('chevron-down');$('#region').innerHTML=regions[p.region]+icon('chevron-down');$('#techN').textContent=p.tech.length
- if(catalog)library();tools();inspect();paint();save()
+ if(catalog)library();updateBar(p,a);tools();inspect();paint();save()
 }
 let water=null,streetMap={},cursorTile=null
 const drainageLabels={marsh:'Mark marsh',solid:'Solid land',gate:'Sluice gate',channel:'Channel',removeDrain:'Remove drainage'}
@@ -101,7 +112,7 @@ $('#drainControls').onclick=e=>{
  if(!k)return
  if(k==='help')return drainageGuide()
  if((k==='gate'||k==='channel')&&!water.enabled){
-  popup('Marsh Drainage','<p>Unlock gates and channels for marsh reclamation.</p><p>Coverage assumes dry land</p><button id="useDrain" class="active full">Enable Marsh Drainage</button>')
+  popup('Marsh Drainage','<p>Unlock gates and channels for marsh reclamation.</p><p>Flooded buildings and buildings without roads are excluded from operational coverage.</p><button id="useDrain" class="active full">Enable Marsh Drainage</button>')
   $('#useDrain').onclick=()=>{checkpoint();changeResearch(p,unlock,true);refresh();modal.close();action(k);hidePanels()}
   return
  }
@@ -114,18 +125,18 @@ $('#drainControls').onchange=e=>{
  refresh()
 }
 function drainageGuide(){
- popup('Albion drainage','<p>Drag a rectangle to mark marsh</p><p>Place a 3 × 3 gate at a shoreline slot</p><p>Drag through marsh from a gate edge</p><p>Active channels drain up to 8 tiles away. Roads can cross them. Wet roads become walkways.</p><h3>Capacity</h3><p>'+tr('Sluice Gate')+' × 75 · '+tr('Raising Sluices')+' × 155</p><p>Linked gates share capacity. The farthest tiles lose supply first. Red outlines mark flooding. Check coastal slots and marsh industries in game.</p><p>Remove channels or gates by dragging. Roads stay in place.</p><p>Coverage assumes dry land</p>')
+ popup('Albion drainage','<p>Drag a rectangle to mark marsh</p><p>Place a 3 × 3 gate at a shoreline slot</p><p>Drag through marsh from a gate edge</p><p>Active channels drain up to 8 tiles away. Roads can cross them. Wet roads become walkways.</p><h3>Capacity</h3><p>'+tr('Sluice Gate')+' × 75 · '+tr('Raising Sluices')+' × 155</p><p>Linked gates share capacity. The farthest tiles lose supply first. Red outlines mark flooding. Check coastal slots and marsh industries in game.</p><p>Remove channels or gates by dragging. Roads stay in place.</p><p>Flooded buildings and buildings without roads are excluded from operational coverage.</p>')
 }
 function waterReport(){
  if(!water)return ''
  const {active,capacity,total,excess,disconnected,dry,wetCount,atRisk,enabled,limit}=water
  const warnings=[]
- if(!enabled&&total)warnings.push('Marsh Drainage is off')
+ if(a.state.locked)warnings.push('Marsh Drainage is off')
  if(disconnected)warnings.push(stat('No gate connection',disconnected))
  if(excess)warnings.push(stat('Over capacity',excess))
- if(atRisk.size)warnings.push(stat('Flooded buildings',atRisk.size)+' · '+tr('Coverage assumes dry land'))
+ if(atRisk.size)warnings.push(stat('Flooded buildings',atRisk.size)+' · '+tr(p.operational?'Operational coverage':'Potential coverage'))
  const networks=[...water.networks.values()].filter(n=>n.gates.length)
- return '<div class="hydro"><div class="spread"><strong>Marsh drainage</strong><button class="link" data-do="drainHelp">Guide</button></div><div class="spread"><span>Active channels</span><b>'+active.size+' / '+total+'</b></div><div class="waterBar"><i style="width:'+Math.min(100,pct(active.size,capacity))+'%"></i></div><div>'+stat('Sluice Gate',p.gates.length)+' × '+limit+' = '+capacity+'</div>'+(networks.length>1?networks.map((v,i)=>'<div>'+stat('Network',i+1)+' · '+v.tiles+' / '+v.capacity+'</div>').join(''):'')+'<div class="landKey"><span>'+stat('Drained land',dry.size)+'</span><span>'+stat('Wet marsh',wetCount)+'</span></div>'+warnings.map(s=>'<div class="flood">'+s+'</div>').join('')+(!total?'<p class="note">'+joinLabels('Mark marsh','Sluice Gate','Drainage Channel')+'</p>':'')+'</div>'
+ return '<div class="hydro"><div class="spread"><strong>Marsh drainage</strong><button class="link" data-do="drainHelp">Guide</button></div><div class="spread"><span>Active channels</span><b>'+active.size+' / '+total+'</b></div><div class="waterBar"><i style="width:'+Math.min(100,pct(active.size,capacity))+'%"></i></div><div>'+stat('Sluice Gate',p.gates.length)+' × '+limit+' = '+capacity+'</div>'+(networks.length?networks.map((v,i)=>'<div>'+stat('Network',i+1)+' · '+stat('Active channels',v.used)+' / '+v.tiles+' · '+stat('Capacity',v.capacity)+'</div>').join(''):'')+'<div class="landKey"><span>'+stat('Drained land',dry.size)+'</span><span>'+stat('Wet marsh',wetCount)+'</span></div>'+warnings.map(s=>'<div class="flood">'+s+'</div>').join('')+(!total?'<p class="note">'+joinLabels('Mark marsh','Sluice Gate','Drainage Channel')+'</p>':'')+'</div>'
 }
 function drawTerrain(){
  if(!water)return
@@ -186,7 +197,7 @@ function editHint(){
  if(mode==='placeArea')return 'Click to place selection · Esc to cancel'
  if(mode==='eraseBox')return 'Drag a rectangle to delete · Release to apply'
  if(mode==='erase')return 'Drag a straight line to delete · Release to apply'
- if(mode==='road')return tr(road)+' · '+speed(road)+'× '+tr('street reach')+' · '+tr('Drag a straight line')
+ if(mode==='road')return tr(road)+' · '+costLabel(road)+' · '+tr('Drag a straight line')
  return ''
 }
 function editBar(){
@@ -340,7 +351,7 @@ function tile(d,path){
  const chosen=build?.id===d.id||(mode==='road'&&d.name===road)
  return '<button title="'+esc(title)+'" class="tile'+(chosen?' chosen':'')+'" data-id="'+d.id+'">'+img(d)+esc(label(d))+
   (shown?'<span class="productName">'+esc(text)+'</span>':'')+
-  '<small>'+(d.group==='Roads'?speed(d.name)+'× '+tr('street reach'):d.w+' × '+d.h)+'</small><span title="Building details" class="info">'+icon('info')+'</span></button>'
+  '<small>'+(d.group==='Roads'?costLabel(d.name):d.w+' × '+d.h)+'</small><span title="Building details" class="info">'+icon('info')+'</span></button>'
 }
 function searchTerms(d,path,parts){
  return [display(d),level(d),tr(d.group==='Homes'?'Residences':d.group),...parts.map(tr)]
@@ -410,7 +421,7 @@ $('#tools').onclick=$('#zoom').onclick=e=>{let t=e.target.closest('[data-action]
 function names(f){return Object.entries(f.attrs).map(([k,v])=>(v>0?'+':'')+v+' ' +tr(k==='Money'?'Income':k.replace(/([a-z])([A-Z])/g,'$1 $2'))).join(', ')}
 function chips(fx){return fx.map(f=>Object.entries(f.attrs).map(([k,v])=>'<span title="'+tr('Effect')+' '+f.id+(f.tech?' · '+tr(f.tech):'')+'" class="chip '+(v<0?'neg':'')+'">'+names({attrs:{[k]:v}})+(f.tech?' · '+tr(f.tech):'')+'</span>').join('')).join('')}
 function info(d){
- if(d.group==='Roads')return '<p>'+speed(d.name)+'× '+tr('street reach')+'</p>'+roadGuide()
+ if(d.group==='Roads')return '<p>'+costLabel(d.name)+'</p>'+roadGuide()
  const {r,fx}=spec(d,p.tech), ranges=layers(d,p.tech,current())
  return catalogInfo(d)+'<div class="stat spread"><div class="row">'+icon('grid-2x2')+'Footprint</div><b>'+d.w+' × '+d.h+'</b></div>'+ranges.map(l=>'<div class="stat spread"><div class="row">'+icon(l.road?'route':'radius')+(l.road?(l.estimate?'Road estimate':'Street range'):'Effect radius')+'</div><b>'+(l.fallback?'≈ ':'')+fmt(l.r)+' '+tr('tiles')+'</b></div>').join('')+(fx.length?chips(fx):d.group==='Homes'?'':'<p class="note">No active residential effect.</p>')+(d.tech.length?'<button class="mini" data-tech="'+d.id+'">'+icon('book-open')+'Technology <small>'+new Set(d.tech.filter(t=>p.tech.includes(t.name)).map(t=>t.name)).size+' / '+new Set(d.tech.map(t=>t.name)).size+'</small>'+icon('chevron-right')+'</button>':'')
 }
@@ -426,16 +437,29 @@ function comparison(){
 }
 const modes={radius:'Game effect scopes',road:'Road distance',connected:'Connected radius'}
 const current=()=>Object.hasOwn(modes,p.coverage)?p.coverage:'radius'
+function costLabel(name){
+ return stat('Cost',p.roadCost==='uniform'||speed(name)===1?'1':'⅔')
+}
 function roadGuide(){
- return '<p class="note">Road costs start at the adjacent tile. Fixed radii use building centers.</p><p>'+tr('Cost')+' / '+tr('tiles')+'</p><p>'+joinLabels('Dirt Road','Marsh Walkway')+' = 1<br>'+joinLabels('Paved Road','Marble Road')+' = ⅔</p>'
+ return '<p class="note">Road costs start at the adjacent tile. Fixed radii use building centers.</p><p>Road costs are estimates. Select a home to see its shortest routes.</p><p>'+tr('Cost')+' / '+tr('tiles')+'</p><p>'+joinLabels('Dirt Road','Marsh Walkway')+' = 1<br>'+joinLabels('Paved Road','Marble Road')+' = '+(p.roadCost==='uniform'?'1':'⅔')+'</p>'
+}
+function routeNote(layer,home){
+ if(!layer.road)return ''
+ const trace=traceRoute(layer,a.adjacent.get(home),streetMap,p.roadCost)
+ return '<small>'+Object.entries(trace.materials).map(([name,n])=>tr(name)+' × '+n).join(' · ')+'</small>'
 }
 function roadOptions(){
- popup('Production coverage','<p class="note">Production uses the configured effect range. Public services follow their own rules.</p>'+Object.entries(modes).map(([k,name],i)=>'<button data-model="'+k+'" class="option">'+icon(k===current()?'circle-check':k==='road'?'route':'radius')+'<div>'+name+'<small>'+['Most production effects use a radius. Markets follow roads.','Estimate along roads using the radius as a distance budget. Faster roads can extend reach beyond the circle.','Both buildings must touch the same road network and be within the original radius.'][i]+'</small></div></button>').join('')+'<p class="note">The two alternative models are estimates. Services and research keep their configured ranges.</p>'+roadGuide())
+ const option=(id,checked,title,desc)=>'<label class="option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'><span>'+tr(title)+'<small>'+tr(desc)+'</small></span></label>'
+ const controls=option('operational',p.operational,'Operational coverage','Flooded buildings and buildings without roads are excluded from operational coverage.')+
+  option('weighted',p.roadCost==='weighted','Weighted road costs','When off, every road tile costs 1.')
+ popup('Production coverage',controls+'<p class="note">Production uses the configured effect range. Public services follow their own rules.</p>'+Object.entries(modes).map(([k,name],i)=>'<button data-model="'+k+'" class="option">'+icon(k===current()?'circle-check':k==='road'?'route':'radius')+'<div>'+name+'<small>'+['Most production effects use a radius. Markets follow roads.','Estimate along roads using the radius as a distance budget. Faster roads can extend reach beyond the circle.','Both buildings must touch the same road network and be within the original radius.'][i]+'</small></div></button>').join('')+'<p class="note">The two alternative models are estimates. Services and research keep their configured ranges.</p>'+roadGuide())
+ $('#operational').onchange=e=>{checkpoint();p.operational=e.target.checked;refresh()}
+ $('#weighted').onchange=e=>{checkpoint();p.roadCost=e.target.checked?'weighted':'uniform';refresh(true);roadOptions();$('#weighted').focus()}
  $$('[data-model]').forEach(t=>t.onclick=()=>{checkpoint();p.coverage=t.dataset.model;modal.close();refresh()})
 }
 function inspect(){
- let isolated=[...a.links.values()].filter(s=>!s.size).length
- $('#roadMode').innerHTML='<button id="modeChoice">'+icon('route')+'<div><small>Coverage model</small>'+modes[current()]+'</div>'+icon('chevron-down')+'</button><div class="network">'+a.net.count+' '+tr(a.net.count===1?'road network':'road networks')+' · '+isolated+' '+tr('without road access')+'</div>'
+ const isolated=a.state.isolated.length
+ $('#roadMode').innerHTML='<button id="modeChoice">'+icon('route')+'<div><small>Coverage model</small>'+modes[current()]+'</div>'+icon('chevron-down')+'</button><div class="network">'+a.net.count+' '+tr(a.net.count===1?'road network':'road networks')+' · '+isolated+' '+tr('without road access')+'<br>'+tr(p.operational?'Operational coverage':'Potential coverage')+' · '+tr(p.roadCost==='weighted'?'Weighted road costs':'Uniform road costs')+'</div>'
  $('#modeChoice').onclick=roadOptions
 
  $('#overlay').className=overlay?'on':'';$('#overlay').setAttribute('aria-label',tr('Coverage overlay'));$('#overlay').setAttribute('aria-pressed',overlay)
@@ -444,7 +468,7 @@ function inspect(){
  if(water?.atRisk.has(selected))html+='<p class="flood">This footprint includes wet marsh. Restore drainage to use it.</p>'
  if(obj){
  html+='<div class="source">'+img(obj)+'<div><strong>'+display(obj)+'</strong><small>'+(build?tr('Placing'):selected.x+', '+selected.y)+' · '+obj.w+' × '+obj.h+'</small></div><button data-do="cancel" title="Deselect">'+icon('x')+'</button></div>'
- if(selected)html+='<p class="note">'+(a.links.get(selected)?.size?tr('Road access · Network')+' '+[...a.links.get(selected)].join(', '):'No adjacent road')+'</p>'
+ if(selected&&!intakes.has(selected.id))html+='<p class="note">'+(a.links.get(selected)?.size?tr('Road access · Network')+' '+[...a.links.get(selected)].join(', '):'No adjacent road')+'</p>'
  if(selected)html+='<div class="actions"><button data-do="move">'+icon('move')+'Move</button><button title="Copy" data-do="copy">'+icon('copy')+'</button><button title="Delete" data-do="delete">'+icon('trash-2')+'</button><button title="Details" data-do="detail">'+icon('info')+'</button></div>'
  if(isHome&&selected){
  let list=a.incoming.get(selected)||[]
@@ -452,7 +476,7 @@ function inspect(){
  let missing=compare.filter(i=>!a.types.get(i).hits.has(selected))
  html+='<p class="note">'+(missing.length?tr('Missing')+' · '+missing.map(i=>display(B[i])).join(', '):'All selected production types reach this home.')+'</p>'
  }
- html+='<div class="section"><h3>'+tr('Effect groups in range')+' ('+list.length+')</h3>'+list.map(({s,applied,dist,layer})=>'<button class="entry" data-select="'+p.items.indexOf(s.o)+'">'+img(s.d)+'<div>'+display(s.d)+'<small>'+fmt(dist)+' / '+fmt(layer.r)+' · '+tr(layer.road?'Road':'Radius')+'</small>'+chips(applied)+'</div></button>').join('')+(!list.length?'<p class="note">No active sources reach this home.</p>':'')+'</div>'
+ html+='<div class="section"><h3>'+tr('Effect groups in range')+' ('+list.length+')</h3>'+list.map(({s,applied,dist,layer})=>'<button class="entry" data-select="'+p.items.indexOf(s.o)+'">'+img(s.d)+'<div>'+display(s.d)+'<small>'+fmt(dist)+' / '+fmt(layer.r)+' · '+tr(layer.road?'Road estimate':'Radius')+'</small>'+routeNote(layer,selected)+chips(applied)+'</div></button>').join('')+(!list.length?'<p class="note">No active sources reach this home.</p>':'')+'</div>'
  }else if(!isHome){
  let src=a.sources.find(s=>s.o===selected)
  html+=info(obj)+(src?'<div class="stat spread">Homes in range <b>'+src.hits.size+' / '+n+'</b></div>':'')
@@ -474,15 +498,28 @@ function inspect(){
  }
  if(!a.sources.length)html+='<p class="empty">Place production buildings and residences to compare their coverage.</p>'
  html+='<button class="mini" data-do="guide">'+icon('info')+'How coverage works</button>'
- $('#analysis').innerHTML=waterReport()+html
+ $('#analysis').innerHTML=objectiveCard(p,B,a)+ruleSummary(p,B,a.state,selected,esc)+waterReport()+html
  $('#legend').innerHTML=!overlay?'':compare.length&&!(selected&&isHome)?'<b></b>'+stat('All',compare.length)+' <b style="background:#97621e"></b>Some <b style="background:#913e2a"></b>None':selected&&isHome?'<b></b>In range <b class="focus"></b>Selected home':'<b></b>Covered <b class="off"></b>Uncovered <b class="focus"></b><span>Source</span>'
 }
 function setView(id){compare=[];reset();view=id;overlay=true;inspect();paint();tools();$('#analysis').scrollTop=0;hidePanels()}
 function select(o){reset();selected=o;if(o&&!compare.length&&B[o.id].group!=='Homes')view=o.id;inspect();tools();paint();$('#analysis').scrollTop=0}
 function remove(){if(selected){checkpoint();p.items.splice(p.items.indexOf(selected),1);reset();refresh()}}
 $('#overlay').onclick=()=>{overlay=!overlay;inspect();paint()}
+$('#analysis').onchange=e=>{
+ if(e.target.id!=='permitInput'||!e.target.checkValidity())return
+ checkpoint()
+ const q=p.objective||p
+ q.shrineLimit=e.target.value===''?null:e.target.valueAsNumber
+ refresh()
+ const details=$('#permitInput')?.closest('details')
+ if(details)details.open=true
+}
 $('#analysis').onclick=e=>{
  let t=e.target.closest('button')?.dataset;if(!t)return
+ if(t.locate!==undefined){
+  const o=p.items[+t.locate];if(!o)return
+  ;[cx,cy]=center(o);z=Math.max(z,12);select(o);return
+ }
  if(t.view)return setView(+t.view)
  if(t.select!==undefined)return select(p.items[t.select])
  if(t.info)return details(B[t.info])
@@ -490,6 +527,7 @@ $('#analysis').onclick=e=>{
  switch(t.do){
  case 'compare':comparison();break
  case 'single':setView(compare[0]);break
+ case 'objectives':$('#openGoals').click();break
  case 'guide':guide();break
  case 'drainHelp':drainageGuide();break
  case 'filter':popup('Coverage layer','<button class="option" data-v="0">'+icon('layers')+'All production</button>'+[...a.types.values()].map(t=>'<button class="option" data-v="'+t.d.id+'">'+img(t.d)+display(t.d)+'<small>'+t.list.length+' '+tr('placed')+'</small></button>').join(''));break
@@ -508,6 +546,7 @@ function fit(){
  for(let key in p.roads){let [x,y]=key.split(',').map(Number);add(x,y,x+1,y+1)}
  for(const key in p.marsh){const [x,y]=coords(key);add(x,y,x+1,y+1)}
  for(const g of p.gates||[])add(g.x,g.y,g.x+3,g.y+3)
+ if(p.objective)add(0,0,p.objective.width,p.objective.height)
  if(!isFinite(x0))add(-15,-10,15,10)
  cx=(x0+x1)/2;cy=(y0+y1)/2;z=Math.max(.5,Math.min(32,(w-36)/(x1-x0+4),(h-150)/(y1-y0+3)))
 }
@@ -557,11 +596,16 @@ function paint(){
  }
  if(!chosenHome&&compare.length){highlighted.clear();for(let o of p.items)if(compare.includes(o.id))highlighted.add(o)}
  let routeSet=new Set(),previewing=ghost&&(mode==='move'||mode==='build')
+ if(overlay&&chosenHome&&!previewing){
+  for(const {layer} of a.incoming.get(selected))if(layer.road){
+   for(const k of traceRoute(layer,a.adjacent.get(selected),streetMap,p.roadCost).path)routeSet.add(k)
+  }
+ }
  if(overlay&&previewing){
  const gd=B[ghost.id],q=spec(gd,p.tech)
- for(const l of layers(gd,p.tech,current()))if(l.road)for(let k of routes(ghost,streetMap,l.r).keys())routeSet.add(k)
+ for(const l of layers(gd,p.tech,current()))if(l.road)for(let k of routes(ghost,streetMap,l.r,p.roadCost).keys())routeSet.add(k)
  }
- if(overlay&&!previewing&&!chosenHome&&view&&!compare.length)for(let s of sources)if(s.fx.length){
+ if(overlay&&!previewing&&!chosenHome&&view&&!compare.length)for(let s of sources)if(s.fx.length&&!s.blocked){
  for(const l of s.ranges)if(l.streets){for(let k of l.streets.keys())routeSet.add(k)}else ring(s.o,l.r)
  }
  for(let k in p.roads){
@@ -575,6 +619,11 @@ function paint(){
  ctx.stroke();ctx.fillStyle='#fff5cd55';ctx.fillRect(px+1,py+1,z-2,1)}
  }
  drawChannels()
+ drawRoutes(a.state.rules,ctx,X,Y,z)
+ if(p.objective){
+  ctx.save();ctx.strokeStyle='#735124';ctx.lineWidth=2;ctx.setLineDash([6,4])
+  ctx.strokeRect(X(0)-1,Y(0)-1,p.objective.width*z+2,p.objective.height*z+2);ctx.restore()
+ }
  for(let o of p.items){
  if(X(o.x)>w||Y(o.y)>h||X(o.x+o.w)<0||Y(o.y+o.h)<0)continue
  let home=a.incoming.has(o),inRange=chosenHome?highlighted.has(o):hits.has(o),active=chosenHome?o===selected:highlighted.has(o)
@@ -589,6 +638,12 @@ function paint(){
  continue
  }
  item(o,overlay&&active,overlay&&inRange,overlay&&!chosenHome&&home&&!inRange&&sources.length,o===selected)
+ }
+ if(overlay&&a.state.rules)for(const [o] of a.state.rules.issues){
+  const x=X(o.x),y=Y(o.y)
+  if(x>w||y>h||x+o.w*z<0||y+o.h*z<0)continue
+  ctx.save();ctx.strokeStyle='#ac492e';ctx.lineWidth=Math.min(2.5,z*.4)
+  ctx.strokeRect(x+1,y+1,o.w*z-2,o.h*z-2);ctx.restore()
  }
  if(ghost&&(mode==='build'||mode==='move')){
  let valid=fits(ghost,mode==='move'?selected:null),d=B[ghost.id],q=spec(d,p.tech)
@@ -661,9 +716,12 @@ board.onpointermove=e=>{
 }
 function tileTip(x,y){
  const k=xy(x,y),r=streetMap[k],parts=[]
- if(r)parts.push(tr(r)+' · '+speed(r)+'× '+tr('street reach'))
+ if(r)parts.push(tr(r)+' · '+costLabel(r))
  if(water?.occupied.has(k))parts.push(tr('Sluice gate')+' · '+stat('Capacity',water.limit))
- else if(p.channels?.[k])parts.push(water.active.has(k)?'Active channel':'Inactive channel')
+ else if(p.channels?.[k]){
+  const network=water.networks.get(water.ids.get(k))
+  parts.push(water.active.has(k)?'Active channel':!water.enabled?'Marsh Drainage is off':!network.gates.length?'No gate connection':'Over capacity')
+ }
  else if(p.marsh?.[k])parts.push(water.dry.has(k)?'Drained land':'Wet marsh')
  return parts.map(tr).join(' · ')
 }
@@ -687,7 +745,7 @@ board.onpointerup=board.onpointercancel=e=>{
 }
 board.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...point(e))};board.onauxclick=e=>e.preventDefault()
 window.onkeydown=e=>{
- if(modal.open||e.target.matches('input:not([type=checkbox]),select'))return
+ if(modal.open||$('#optimizer').open||e.target.closest?.('#districtBar')&&[' ','Enter'].includes(e.key)||e.target.matches?.('input:not([type=checkbox]),select'))return
  if(e.key===' '){space=true;e.preventDefault();return}
  if(e.ctrlKey||e.metaKey){if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();action(e.shiftKey||e.key==='y'?'redo':'undo')}return}
  if(mode==='picked'&&['Delete','Backspace','m','M'].includes(e.key)){e.preventDefault();groupEdit(e.key.toLowerCase()==='m'?'moveGroup':'deleteGroup');return}
@@ -721,7 +779,7 @@ function technologies(id){
  $('#clear').onclick=()=>{checkpoint();let visible=$$('#techList input').map(t=>t.value);for(const name of visible)changeResearch(p,name,false);if(isDrainTool(mode)&&!p.tech.includes(unlock))reset();render();refresh()}
  $('#done').onclick=()=>modal.close()
 }
-function roadMenu(){popup('Road type',regionB().filter(d=>d.group==='Roads').map(d=>'<button class="option" data-road="'+d.id+'">'+icon('route')+display(d)+' · '+speed(d.name)+'× '+tr('street reach')+(road===d.name?icon('check'):'')+'</button>').join(''))}
+function roadMenu(){popup('Road type',regionB().filter(d=>d.group==='Roads').map(d=>'<button class="option" data-road="'+d.id+'">'+icon('route')+display(d)+' · '+costLabel(d.name)+(road===d.name?icon('check'):'')+'</button>').join(''))}
 modal.onclick=e=>{let t=e.target.closest('button')?.dataset;if(e.target===modal){let b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close()}
  if(t?.v){setView(+t.v);modal.close()}if(t?.road){choose(B[t.road]);modal.close()}}
 function guide(){
@@ -731,8 +789,9 @@ function guide(){
 }
 $('#help').onclick=guide;$('#tech').onclick=()=>technologies()
 function opt(id,i,name,note=''){return '<button class="option" id="'+id+'">'+icon(i)+'<div>'+name+(note?'<small>'+note+'</small>':'')+'</div></button>'}
+$('#openGoals').onclick=()=>openObjectives({plan:p,B,T,regions,source,loadPlan,esc,selectedHome:B[selected?.id]?.resident?selected.id:null})
 function loadPlan(plan){
- compare=[];checkpoint();p=plan;road='Paved Road';reset();$('#search').value='';view=p.items.find(o=>B[o.id].group==='Production')?.id||0;fit();refresh(true);modal.close();hidePanels()
+ compare=[];checkpoint();p=plan;road=(plan.objective&&Object.values(plan.roads)[0])||'Paved Road';reset();$('#search').value='';view=p.items.find(o=>B[o.id].group==='Production')?.id||0;fit();refresh(true);modal.close();hidePanels()
 }
 function newPlan(){
  popup('New layout','<p class="note">Replaces this browser’s current layout. Export a copy first to keep it.</p><label>Layout name<input type="text" id="name" maxlength="60" value="'+esc(tr('New District'))+'"></label><h3>Province</h3><select id="province">'+Object.keys(regions).map(k=>'<option value="'+k+'" '+(k===p.region?'selected':'')+'>'+regions[k]+'</option>').join('')+'</select><div class="actions"><button class="active full" id="new">Create blank layout</button></div>'+opt('demo','map','Open sample district',joinLabels('Aventine District','Latium'))+opt('fenDemo','map','Open Albion drainage sample',joinLabels('Fenwater','Sluice Gate','Drainage Channel')))
@@ -755,6 +814,7 @@ function csv(){
  if(!incoming.length)rows.push([...l,tr('Uncovered'),'','','','','','','','',p.tech.map(tr).join(' | ')])
  for(let {s,dist,applied,layer} of incoming)for(let f of applied)rows.push([...l,display(s.d),s.o.x,s.o.y,tr(layer.road?(layer.estimate?'Road estimate':'Street range'):'Radius'),layer.r,fmt(dist),f.id,names(f),tr(f.tech)||'',p.tech.map(tr).join(' | ')])
  }
+ for(const [i,row] of rows.entries())row.push(i?tr(p.operational?'Operational coverage':'Potential coverage'):tr('Coverage'),i?tr(p.roadCost==='weighted'?'Weighted road costs':'Uniform road costs'):tr('Cost'))
  download(p.name+' '+tr('Coverage')+'.csv',rows.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv')
 }
 $('#export').onclick=()=>{
@@ -770,11 +830,13 @@ $('#import').onchange=async e=>{
  let guess=items.map(o=>B[o.guid]?.regions?.[0]).find(Boolean)
  let region=native?(items.some(o=>[31120,9035,23997].includes(o.guid))?'Celtic':guess):raw.region
  if(!Object.hasOwn(regions,region))throw Error()
- let plan={scopeVersion:2,coverage:Object.hasOwn(modes,raw.coverage)?raw.coverage:'radius',name:String(native?f.name.split('.')[0]:raw.name).slice(0,60),region,items:[],roads:{},tech:native?[]:[...new Set(raw.tech.filter(t=>Object.hasOwn(T,t)))]}
+ let plan={scopeVersion:2,operational:raw.operational!==false,roadCost:raw.roadCost==='uniform'?'uniform':'weighted',coverage:Object.hasOwn(modes,raw.coverage)?raw.coverage:'radius',name:String(native?f.name.split('.')[0]:raw.name).slice(0,60),region,items:[],roads:{},tech:native?[]:[...new Set(raw.tech.filter(t=>Object.hasOwn(T,t)))]}
  let int=x=>Number.isInteger(x)&&Math.abs(x)<100000
  if(!native)for(let [k,v] of Object.entries(raw.roads)){
  if(!/^-?\d{1,5},-?\d{1,5}$/.test(k)||!['Paved Road','Dirt Road','Marble Road',...(region==='Celtic'?['Marsh Walkway']:[])].includes(v))throw Error()
  plan.roads[k]=v}
+ if(!native&&raw.objective)plan.objective=objective(raw.objective,B)
+ if(!native&&!plan.objective&&Number.isInteger(raw.shrineLimit)&&raw.shrineLimit>=0&&raw.shrineLimit<=4000)plan.shrineLimit=raw.shrineLimit
  readTerrain(native?{}:raw,plan)
  if(native)items=[...items].sort((a,b)=>Number(a.guid===31120)-Number(b.guid===31120))
  for(let obj of items){
@@ -822,7 +884,7 @@ async function showArt(files){
  }
  filesHere=new Map([...files].filter(([id])=>next.has(id)))
  brand.innerHTML=custom.has('logo')?'<img src="'+custom.get('logo').src+'" alt="Imported logo"><strong>Civitas</strong>':baseBrand
- library();tools();inspect();paint()
+ library();updateBar(p,a);tools();inspect();paint()
 }
 let busy=false
 let lastRead=''

@@ -12,6 +12,12 @@
     "mcp": "node mcp/server.mjs",
     "test": "node --check client/app.mjs && node test.mjs && node --test mcp/*.test.mjs",
     "dev": "node scripts/serve.mjs",
+    "benchmark": "node benchmarks/frontier.mjs",
+    "benchmark:baseline": "node benchmarks/run.mjs",
+    "benchmark:report": "node benchmarks/report.mjs",
+    "benchmark:density": "node benchmarks/density-report.mjs",
+    "benchmark:levels": "node benchmarks/levels.mjs",
+    "benchmark:independent": "node benchmarks/independent.mjs",
     "example": "node mcp/example.mjs"
   },
   "dependencies": {

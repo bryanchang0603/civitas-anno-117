@@ -6,6 +6,8 @@
 
 Civitas is a community layout planner for *Anno 117: Pax Romana*. Draw roads, place residences and check which production buildings and services reach each home in Latium, Albion or Aegyptus. The planner includes 352 building records, 14 residence classes, 26 research entries and a 12-language interface. **This is an AI-assisted project.** OpenAI Codex helped develop the planner, its tests, translations, documentation and MCP integration.
 
+**District totals.** The bar above the map updates as you edit. Select any figure to see population, workforce, jobs and attributes by residence class. Each class supplies its own workers. Its balance deducts the staffing requirements of all placed buildings, including sites still awaiting roads or drainage. Population and attributes follow the selected coverage mode, research and city level, assuming regular goods are supplied. Income is before upkeep.
+
 **Run locally.** Install Node.js 22.14 or later. Run these commands and open [the local planner](http://127.0.0.1:4173). The browser keeps one active layout. Export JSON before replacing it to preserve an editable copy.
 
 ```sh
@@ -17,7 +19,29 @@ npm start
 
 **Plan a district.** Select a province, drag a row of residences, then choose a production building in Coverage. Click a residence for its individual sources or use Compare production to find homes reached by every selected type. In Albion, mark marsh and place sluice gates and channels. Public builds use text markers by default. To add your own artwork, open Game icons and select local images or your installation’s `maindata/ui.rda`. These files stay on your device. The public project contains no game archives, private backups or hosted account service.
 
-**Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. The planner estimates potential coverage for operating buildings and excludes advisor effects, supply simulation and stacked attribute totals. Verify patch-specific behavior in game.
+**Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. The coverage inspector lists individual effects. The optimizer also estimates totals under the assumptions below. Verify patch-specific behavior in game.
+
+**Optimize a lot.** Open **Optimize**, choose a province, the highest allowed residence class and a rectangular lot of 8–138 tiles per side. Each building can be **Auto**, **Required** or **Excluded**. The default allows 10% of residents to miss one or more required types. Health, fire safety and happiness must each have a positive district total unless you allow a specific exception. A negative home can be offset by other homes. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+
+**Mix residence classes.** With **Allow lower-tier homes** checked, a Noble ceiling permits Nobles, Mercators, Smiths and Waders. A plot can stay at an earlier tier if it lacks the services for an upgrade. The preview lists the number of homes and residents by class. Clear the checkbox to compare a single class.
+
+**Choose what to build.** The list groups buildings by need and separates raw materials, final products and services. On a fresh plan the solver may skip bonuses when space is better used for housing. Check **Require a boost to every priority** to enforce coverage with no required buildings. With a required list, **Allow other beneficial buildings** lets the solver add optional facilities. Exclusions apply even to safety support.
+
+**Test technology.** In **Optimize**, open **Technology** to preview research without editing your map. The building list updates its ranges and effects for the selected class. The penalty filter hides only buildings with a negative effect and no positive effect. Use the **Excluded** filter to inspect them. A required building overrides the automatic filter. Applying a layout saves its research.
+
+**Reclaim space.** The web planner removes redundant road tiles and tests fully covered homes in available gaps after each completed search. Turn this off for raw comparisons. Locked roads and early stops skip the extra step. To improve an imported optimized district while keeping all existing buildings, use **Reclaim roads in current layout**. This action uses the saved objective and research. Review the before and after road counts, then apply or close the preview.
+
+**Choose the order.** Open **Optimize** and drag stages or use the arrow buttons. The default sequence runs Research followed by ALNS. Add Original or Pareto frontier, repeat a stage, or leave just one to run it independently. Set **Rounds** to repeat the sequence up to four times. Timed stages share one budget. Each stage receives the best feasible layout so far. The report shows the population, gross income and workforce retained after each stage. See the [search methods](docs/RECONSTRUCTION.md) and [independent experiments](benchmarks/README.md#independent-solvers).
+
+**Rebuild a district.** Use **Generate layout** for a new lot or **Improve current layout** for an existing optimizer plan. ALNS can trade homes for production or public services, relocate facilities and reuse their old plots. Check the proposed changes and workforce shortages by class before applying. Open **Building requirements** to review warehouse access, upgrades, shrine permits and aqueducts. The lot boundary can supply water by default.
+
+**Compare population and income.** Choose **Pareto frontier** to compare layouts from one search. Select a dot or enter a minimum population to see the highest gross income found at or above that floor. The breakdown separates ordinary goods, public services and production. [Search design and tests](docs/FRONTIER.md) explain the trade-offs and limits. See [larger districts](benchmarks/DENSITY.md) for the effects of increasing the search budget, changing reach and repacking homes.
+
+**Set island conditions.** City level defaults to 0 and stays fixed as the district changes. Choose your island’s status and difficulty, then select Romanisation in Albion or Egypt. The preview shows the change per home. In Albion the Pareto and ALNS searches offer dry land, reclaimed marsh, or both sides of a marsh boundary. Selecting a wet preset enables Marsh Drainage for the proposed plan and reserves land for sluices and channels.
+
+**Choose a search budget.** A quick run tries 18–64 templates in Original or up to 64 proposals in Research, Pareto or ALNS. The timed search defaults to 5 seconds and offers presets from 1 to 300 seconds. All methods can stop early and keep the best result. Original also lets you lock the baseline roads and the types and counts of non-residential buildings. Its preview shows the baseline once complete, building counts and attempts. See the [benchmark results](benchmarks/README.md) and [beginner’s guide to algorithms](docs/ALGORITHMS.md).
+
+**Interpret the estimate.** The search builds a new district on solid land by default, with roads and automatic support buildings. It assumes regular goods are supplied, starts with the current province’s technology and ignores advisors. Workforce is gross and income excludes running costs. Check placement restrictions, special buildings, water, unlocks, fields and supply in game. See the [optimizer reference](docs/MCP.md#optimize_layout) for the scoring rules and limitations.
 
 **Build an optimizer.** After installing dependencies, run `npm run example` in another terminal. It launches a local Model Context Protocol (MCP) server and evaluates three bakery placements using the same engine as the web app. Your code can generate candidate layouts and compare coverage, missing sources, road access and flood risk. See the [MCP guide](docs/MCP.md) for configuration, request formats and limits. Run `npm test` for planner and protocol tests or `npm run build` for a static site in `dist/`.
 
@@ -31,6 +55,8 @@ npm start
 
 Civitas 是一款面向《纪元 117：罗马和平》的社区城市布局规划器。你可以在拉丁姆、阿尔比恩和埃古普托斯铺设道路、放置住所，并逐户查看生产建筑和公共服务的覆盖情况。当前版本收录了 352 条建筑记录、14 个居民阶层和 26 项研究，界面支持 12 种语言。**本项目由人工智能辅助开发。** OpenAI Codex 参与了规划器、测试、翻译、文档及 MCP 接口的开发。
 
+**地块合计。** 编辑布局时，地图上方的状态栏会自动更新。点击任一数值，可按居民阶层查看人口、劳动力、用工需求和各项属性。各阶层的劳动力不能互相替代，结余会扣除所有已放置建筑的用工需求，包括尚未通路或排水的建筑。人口和属性按当前覆盖模式、研究和城市等级计算，假设日常物资供应充足。收入未扣除维护费。
+
 **本地运行。** 安装 Node.js 22.14 或更高版本，执行以下命令，然后打开[本地规划器](http://127.0.0.1:4173)。浏览器会保留一份当前布局。如果希望保留多个可编辑版本，请在替换布局前导出 JSON 文件。
 
 ```sh
@@ -42,7 +68,29 @@ npm start
 
 **规划城区。** 选择行省，拖动放置一排住所，再从覆盖分析面板选择生产建筑。点击住所即可查看具体效果来源，使用生产覆盖对比功能可找出同时受到所有选定类型影响的住所。在阿尔比恩，可以标记沼泽、放置水闸并铺设排水渠。公开版默认使用文字标记。你可以通过游戏图标菜单导入本地图片或游戏安装目录中的 `maindata/ui.rda`。这些文件只保存在你的设备上，公开仓库不包含游戏资源包、私人备份或托管版的账户服务。
 
-**理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。规划器假设建筑正常运作，暂不模拟顾问效果、物资供应和属性叠加总值。涉及特定游戏版本的行为，请在游戏内核实。
+**理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
+
+**优化地块。** 打开“优化”，选择行省、最高住宅阶层和长宽各为 8 至 138 格的矩形地块。每种建筑可选“自动”“必建”或“排除”。有必建类型时，默认允许最多 10% 的人口缺少一项或多项覆盖。健康度、消防安全和幸福度分别按整个地块求和，每项合计须大于零。单座住所的负值可由其他住所抵消，也可单独允许某项合计为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+
+**混合住宅阶层。** 默认勾选“允许建造较低阶层的住宅”。以阿尔比恩的领主为上限时，商人、铁匠和沼人也可入住。达不到升级条件的地块可以保留较低阶层的住所，预览会分别列出各阶层的住所数量和人口。取消勾选即可对比单一阶层的方案。
+
+**选择建筑。** 建筑按需求分类，区分原材料、最终产品与公共服务。新布局默认允许优化器放弃部分加成，为住宅腾出空间。没有必建建筑时，可勾选“要求每个优先属性都获得加成”。指定必建建筑后，可勾选“允许增建其他有益建筑”。手动排除的建筑也不能用于满足安全条件。
+
+**选择研究。** 在“优化”中打开“研究”，切换科技即可查看所选阶层的建筑效果和范围变化。默认仅排除有负面效果、完全没有正面效果的建筑，可在“排除”筛选中查看。明确设为必建的建筑优先于自动筛选。只有应用布局才会保存所选研究。
+
+**精简道路。** 网页版默认在搜索完成后移除多余道路，在空地尝试补建满足覆盖要求的住宅。可以关闭该选项以比较原始结果，锁定路网或提前停止时也会跳过。导入带优化目标的布局后，选择“精简当前布局的道路”即可保留所有原建筑，按已保存的目标和研究重新利用空地。确认预览中的道路格数和新增住宅数后再应用。
+
+**设置优化顺序。** 打开“优化”，拖动各个阶段或使用上下箭头调整顺序。默认先运行研究版，再由 ALNS 重建街区。可加入原版或帕累托前沿，重复某个阶段，也可只保留一种算法单独运行。“轮数”最多为四轮，所有阶段共用搜索时限。每个阶段都接收至今最优的可行布局。报告会列出各阶段保留的人口、总收入和劳动力。详见[优化方法](docs/RECONSTRUCTION.md)和[独立测试](benchmarks/README.md#independent-solvers)。
+
+**重建街区。** 新地块使用“生成布局”，已有优化目标的布局可点击“优化当前布局”。ALNS 可以用生产建筑或公共服务设施替换部分住宅，迁移设施并重新利用腾出的地块。应用前请核对建筑增减和各阶层劳动力缺口。展开“建筑条件”可核实仓库、住所升级、神龛许可和水道。默认允许从地块边缘引水。
+
+**比较人口和收入。** 选择“帕累托前沿”后，一次搜索可以得到多个布局。点击图中的点，或输入最低人口，即可查看达到该人数的已找到方案中总收入最高的布局。预览按普通货物、公共服务与生产建筑分别列出贡献，详见[搜索原理与测试](docs/FRONTIER.md)及[大地块密度与搜索预算对比](benchmarks/DENSITY.md)。
+
+**设置岛屿条件。** 城市等级默认为 0，表示不计城市等级加成或惩罚。选择等级与难度后，还可以为阿尔比恩和埃古普托斯设置罗马化程度。优化过程中城市等级固定，预览会显示每座住所的属性变化。阿尔比恩的帕累托搜索和 ALNS 均可选择陆地、沼泽地或陆地与沼泽交界。后两项会在候选布局中启用沼泽排水研究，并为水闸和排水渠预留空间。
+
+**设置搜索时间。** 快速模式下，原版尝试 18 至 64 个模板，研究版、帕累托前沿和 ALNS 最多尝试 64 个方案。限时搜索默认 5 秒，可选择 1 至 300 秒的预设时长，也可以提前停止并保留当前最佳方案。原版中勾选固定选项可保留基准路网和非住宅建筑的种类、数量，只调整建筑位置和住宅排列。结果会显示已完成的基准覆盖人口、建筑数量变化和尝试次数。详见[基准测试](benchmarks/README.md)和[算法入门（英文）](docs/ALGORITHMS.md)。
+
+**估算假设。** 搜索默认在新建的陆地上规划道路、住所和必要的辅助设施。假设普通商品全部供应，初始研究沿用同一行省的选择，不计顾问。劳动力未扣除岗位用工，收入未扣除运营成本。建筑解锁、特殊地形、水源、农田和供应情况仍需在游戏内确认。详见[优化器说明](docs/MCP.md#optimize_layout)。
 
 **开发优化器。** 完成依赖安装后，在另一个终端执行 `npm run example`。示例会启动本地模型上下文协议（MCP）服务器，使用与网页相同的计算引擎比较三个面包房位置。你可以自行生成候选布局，比较覆盖率、未满足的覆盖目标、道路连接和积水风险。[MCP 接口文档](docs/MCP.md)提供客户端配置、请求格式和规模限制。执行 `npm test` 可运行规划器和协议测试，执行 `npm run build` 可在 `dist/` 生成静态网站。
 
