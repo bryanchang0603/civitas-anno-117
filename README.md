@@ -6,6 +6,8 @@
 
 Civitas is a community layout planner for *Anno 117: Pax Romana*. Draw roads, place residences and check which production buildings and services reach each home in Latium, Albion or Aegyptus. The planner includes 352 building records, 14 residence classes, 26 research entries and a 12-language interface. **This is an AI-assisted project.** OpenAI Codex helped develop the planner, its tests, translations, documentation and MCP integration.
 
+**[Open Civitas in your browser](https://bryanchang0603.github.io/civitas-anno-117/)** · GitHub Pages publishes the web planner after changes merge into `main` and the planner checks pass. Layouts and imported game icons stay in your browser. To move a layout between sites or devices, export and import its JSON file. The MCP server runs separately on your computer.
+
 **District totals.** The bar above the map updates as you edit. Select any figure to see population, workforce, jobs and attributes by residence class. Each class supplies its own workers. Its balance deducts the staffing requirements of all placed buildings, including sites still awaiting roads or drainage. Population and attributes follow the selected coverage mode, research and city level, assuming regular goods are supplied. Income is before upkeep.
 
 **Run locally.** Install Node.js 22.14 or later. Run these commands and open [the local planner](http://127.0.0.1:4173). The browser keeps one active layout. Export JSON before replacing it to preserve an editable copy.
@@ -47,13 +49,15 @@ npm start
 
 **Contribute.** Anyone can clone, fetch, pull, fork, create branches locally or in a fork, and open pull requests against `main`. Fork the project, create a topic branch, run the tests, push to your fork and open a PR explaining the change and how you tested it. Direct pushes to branches in this repository require write permission. Please keep game archives, personal files and credentials out of commits.
 
-**Review policy.** Changes to protected `main` require a pull request approved by [@bryanchang0603](https://github.com/bryanchang0603), the sole required reviewer for every file under [CODEOWNERS](.github/CODEOWNERS). Other reviews are welcome but cannot replace that approval. Changes to reviewed code invalidate the prior approval. The rule applies to administrators and blocks direct pushes, force pushes and branch deletion. GitHub prohibits self-approval, so a different account must author PRs for the owner to approve. See [GitHub’s review rules](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews).
+**Review policy.** Every change to `main` must go through a pull request. [@bryanchang0603](https://github.com/bryanchang0603) is the sole [code owner](.github/CODEOWNERS). Contributor PRs require this owner's approval, and new reviewable commits invalidate earlier approvals. GitHub prevents authors from approving their own PRs. Only the owner's account can [bypass the review requirement](https://github.com/bryanchang0603/civitas-anno-117/rules/30671460) when merging a PR, including one they authored. Direct pushes, force pushes and deletion of `main` are blocked for everyone.
 
 **Credits and licensing.** Original project code is available under [MIT](LICENSE). Civitas builds on [Taludas’s Anno 117 Layout Tool](https://github.com/Taludas/Anno-117-Layout-Tool/tree/fddaff6c7134fb6dc0e94ce2ab67e1c3c1cdde63). Third-party licenses and rights in game content remain with their respective owners. See [Notices](NOTICE.md). Civitas is an unofficial fan project unaffiliated with Ubisoft.
 
 ## 简体中文
 
 Civitas 是一款面向《纪元 117：罗马和平》的社区城市布局规划器。你可以在拉丁姆、阿尔比恩和埃古普托斯铺设道路、放置住所，并逐户查看生产建筑和公共服务的覆盖情况。当前版本收录了 352 条建筑记录、14 个居民阶层和 26 项研究，界面支持 12 种语言。**本项目由人工智能辅助开发。** OpenAI Codex 参与了规划器、测试、翻译、文档及 MCP 接口的开发。
+
+**[在浏览器中打开 Civitas](https://bryanchang0603.github.io/civitas-anno-117/)** · 修改合并到 `main` 并通过规划器检查后，GitHub Pages 会自动发布新版规划器。布局和导入的游戏图标保存在本地浏览器中。跨站点或设备迁移布局时，请导出并导入 JSON 文件。MCP 服务器需要在本机单独运行。
 
 **地块合计。** 编辑布局时，地图上方的状态栏会自动更新。点击任一数值，可按居民阶层查看人口、劳动力、用工需求和各项属性。各阶层的劳动力不能互相替代，结余会扣除所有已放置建筑的用工需求，包括尚未通路或排水的建筑。人口和属性按当前覆盖模式、研究和城市等级计算，假设日常物资供应充足。收入未扣除维护费。
 
@@ -96,6 +100,6 @@ npm start
 
 **参与贡献。** 任何人都可以克隆仓库、拉取更新、创建分叉，在本地或自己的分叉中创建分支，并向 `main` 提交拉取请求（PR）。建议先 Fork 项目，在独立分支中完成修改并运行测试，再推送至自己的分叉。提交 PR 时请说明改动和验证方式。直接向原仓库推送分支需要写入权限。请勿提交游戏资源包、个人文件或访问凭据。
 
-**审核规则。** 受保护的 `main` 分支只能通过审核后的 PR 更新。[CODEOWNERS](.github/CODEOWNERS) 将 [@bryanchang0603](https://github.com/bryanchang0603) 指定为所有文件唯一的必需审批人。欢迎其他人参与评审，但其意见无法替代仓库所有者的批准。已审代码发生修改后需要重新批准。该规则同样适用于管理员，禁止直接推送、强制推送和删除主分支。由于 GitHub 不允许作者批准自己的 PR，需要由其他账号发起 PR，再由仓库所有者审批。详见 [GitHub 审核规则](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)。
+**审核规则。** 所有对 `main` 的修改都必须通过拉取请求（PR）合并。[@bryanchang0603](https://github.com/bryanchang0603) 是 [CODEOWNERS](.github/CODEOWNERS) 指定的唯一代码所有者。贡献者提交的 PR 需要由该账号批准，新增需要审核的提交后，原有批准会失效。GitHub 不允许作者批准自己的 PR。只有仓库所有者本人的账号可以在合并 PR 时[跳过审核要求](https://github.com/bryanchang0603/civitas-anno-117/rules/30671460)，包括合并自己提交的 PR。任何人都不能直接推送、强制推送或删除 `main`。
 
 **致谢与许可。** 项目原创代码采用 [MIT 许可证](LICENSE)。本项目基于 [Taludas 的 Anno 117 Layout Tool](https://github.com/Taludas/Anno-117-Layout-Tool/tree/fddaff6c7134fb6dc0e94ce2ab67e1c3c1cdde63) 的部分成果开发。第三方组件及游戏内容的相关权利归各自权利人所有，详见[许可声明](NOTICE.md)。Civitas 是独立社区项目，与育碧没有隶属关系。
