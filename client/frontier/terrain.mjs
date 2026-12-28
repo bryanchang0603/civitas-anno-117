@@ -1,3 +1,4 @@
+import {isHome} from '../search/tiers.mjs'
 // Synthetic Albion test lots, not an island-map importer. The western edge is
 // assumed to have sluice slots. Roads may cross channels, buildings may not.
 import {xy,edge,components} from '../engine.mjs'
@@ -44,7 +45,7 @@ export function makeTerrain(q,terrain,tech,road){
    for(const k of gateCells)delete roads[k]
   }
   const grid=reserved.slice(),sites=[],waiting=[]
-  for(const o of plan.items)if(o.id!==q.home){
+  for(const o of plan.items)if(!isHome(o)){
    if(fits(grid,o)){mark(grid,o);sites.push(o)}
    else waiting.push(o)
   }
@@ -65,7 +66,7 @@ export function makeTerrain(q,terrain,tech,road){
    if(roads===plan.roads)roads={...roads}
    for(let j=best.y;j<best.y+best.h;j++)for(let i=best.x;i<best.x+best.w;i++)delete roads[xy(i,j)]
   }
-  const homes=plan.items.filter(o=>o.id===q.home&&fits(grid,o))
+  const homes=plan.items.filter(o=>isHome(o)&&fits(grid,o))
   const access=o=>edge(o).some(k=>roads[k])
   const base={...plan,gates,channels,marsh}
   if(sites.every(access)&&(connected.has(roads)||components(roads).count===1)){
@@ -79,8 +80,8 @@ export function makeTerrain(q,terrain,tech,road){
   if(terrain==='marsh')return true
   // A valid border district has at least one wholly reclaimed home and one
   // wholly dry home. A single building straddling the line cannot satisfy it.
-  return layout.items.some(o=>o.id===q.home&&o.x+o.w<=end)&&
-   layout.items.some(o=>o.id===q.home&&o.x>=end)
+  return layout.items.some(o=>isHome(o)&&o.x+o.w<=end)&&
+   layout.items.some(o=>isHome(o)&&o.x>=end)
  }
  return {project,meets,marsh,channels,gates}
 }

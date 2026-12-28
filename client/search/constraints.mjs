@@ -1,3 +1,4 @@
+import {isHome} from './tiers.mjs'
 // Physical access and coverage belong to each home. Attribute balances
 // default to the lot, independently of the population coverage tolerance.
 import {excluded} from './selection.mjs'
@@ -13,7 +14,7 @@ export function householdChecks(q,attrs,ids,boosts,blocked){
 export const withinTolerance=(covered,total,q)=>total>0&&(total-covered)*100<=q.tolerance*total+1e-8
 export const fits=(d,q)=>(d.w<=q.width&&d.h<=q.height)||(d.h<=q.width&&d.w<=q.height)
 export function withinLimits(plan,q){
- const homes=plan.items.filter(o=>o.id===q.home).length
+ const homes=plan.items.filter(isHome).length
  return (plan.items.length-homes)*(homes+Object.keys(plan.roads).length)<=2_000_000
 }
 

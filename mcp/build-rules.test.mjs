@@ -90,7 +90,7 @@ test('shared shrine allowance, duplicate monuments and special sites are checked
 })
 test('all engines build warehouses for a required factory and enforce each residence upgrade',()=>{
  for(const strategy of ['refine','research','frontier','alns']){
-  const q={...base,home:3142,required:[3174],shrineLimit:0,tolerance:100}
+  const q={...base,home:3142,exactTier:true,required:[3174],shrineLimit:0,tolerance:100}
   const r=generate({strategy,objective:q,compactRoads:true})
   assert.ok(r.stats?.passes,strategy)
   const v=validate(r.layout)

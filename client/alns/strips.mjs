@@ -1,3 +1,5 @@
+import {choicesFor} from '../search/assignment.mjs'
+import {isHome,mixed} from '../search/tiers.mjs'
 // Strip DP uses the road at the inner edge as a backbone. It chooses the
 // consecutive pairs of side streets and solves each row between them by
 // weighted interval scheduling. The complete district is re-routed afterwards.
@@ -26,7 +28,7 @@ function frames(ctx){
   }
   const fixed=(x,y)=>{
    const i=g.at(x,y)
-   return i===RESERVED||i>0&&plan.items[i-1].id!==q.home||!!plan.channels?.[xy(x,y)]
+   return i===RESERVED||i>0&&!isHome(plan.items[i-1])||!!plan.channels?.[xy(x,y)]
   }
   for(const start of starts){
    let empty=0
@@ -55,11 +57,11 @@ function valueAt(ctx,backbone,key,depths){
  const {q,B,road}=ctx,base=residenceBase(q)
  const a=district(backbone,B)
  const cost=backbone.roadCost==='uniform'?3:3/speed(road)
- const cache=new Map(),entries=[]
+ const cache=new Map(),entries=[],assess=mixed(q)?choicesFor(q):null
  for(const s of a.sources)for(const layer of s.ranges){
   if(s.blocked)continue
   const applied=layer.fx.filter(f=>f.targets.includes(q.home))
-  if(applied.length)entries.push({s,layer,applied})
+  if(assess||applied.length)entries.push({s,layer,applied})
  }
  const virtual={incoming:new Map(),state:a.state}
  return (x,y,left,right)=>{
@@ -82,6 +84,13 @@ function valueAt(ctx,backbone,key,depths){
     if(!doors.some(([k,extra])=>(layer.streets.get(k)??Infinity)+extra<=layer.r*3+1e-6))continue
    }else if(distance(home,s.o)>layer.r+1e-6)continue
    incoming.push(e)
+  }
+  if(assess){
+   const r=assess(home,incoming)[0]
+   if(!r)return
+   const slot={vec:r.vec,homes:[r.home],roads:[]}
+   cache.set(code,slot)
+   return slot
   }
   virtual.incoming.set(home,incoming)
   const r=household(home,virtual,q,base)

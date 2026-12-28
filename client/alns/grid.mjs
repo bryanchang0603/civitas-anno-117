@@ -1,3 +1,4 @@
+import {isHome} from '../search/tiers.mjs'
 // Shared geometry for the three reconstruction operators. A channel can carry
 // an existing road, but never a new building. Drainage infrastructure stays fixed.
 import {xy,edge} from '../engine.mjs'
@@ -34,7 +35,7 @@ export function geometry(plan,q,water,conduits=[]){
   if(o.x<0||o.y<0||o.x+o.w>w||o.y+o.h>h)return
   for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++){
    const i=y*w+x
-   if(grid[i]&&!(grid[i]===RESERVED&&water?.wet(keys[i])&&o.id!==q.home))return
+   if(grid[i]&&!(grid[i]===RESERVED&&water?.wet(keys[i])&&!isHome(o)))return
    grid[i]=j+1
   }
  }
@@ -58,7 +59,7 @@ export function geometry(plan,q,water,conduits=[]){
      if(v===STREET)open=true
      else if(v>0){
       const o=plan.items[v-1]
-      ;(o.id===q.home?homes:sites).add(o)
+      ;(isHome(o)?homes:sites).add(o)
      }else if(!v&&!seen[j]){patch.push(j);seen[j]=1}
     }
    }

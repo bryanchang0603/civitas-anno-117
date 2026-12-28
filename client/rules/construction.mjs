@@ -1,3 +1,4 @@
+import {mixed} from '../search/tiers.mjs'
 // Insert working infrastructure before accepting a layout. Never cut
 // existing streets, terrain, gates or nonresidential sites to make room.
 import {xy,edge,center} from '../engine.mjs'
@@ -109,14 +110,14 @@ function feedWater(plan,B){
  }
  return plan
 }
-export function equip(layout,B,q,pool){
+export function equip(layout,B,q,pool,full=false){
  if(!layout||!q.buildRules)return layout
  let plan={...layout,objective:q}
  if(plan.region!==q.region||plan.items.some(o=>o.x<0||o.y<0||o.x+o.w>q.width||o.y+o.h>q.height))return
  const state=inspectInfrastructure(plan)
  if(!state.checks.passed)return
  const selected=plan.items.filter(o=>!B[o.id].resident).map(o=>B[o.id])
- const required=supports(q,selected,pool).slice(selected.length)
+ const required=supports(q,selected,pool,full||!mixed(q)).slice(selected.length)
  for(const d of required)if(!depots.has(d.id)){
   plan=insert(plan,B,d.id,null,state)
   if(!plan)return

@@ -139,7 +139,8 @@ test('all 14 residence classes, including Albion dry land, marsh and border lots
    if(terrain!=='dry'){
     assert.ok(validate(r.layout).drainage.active>0)
     if(terrain==='border'){
-     const homes=r.layout.items.filter(o=>o.id===d.id)
+     const homes=r.layout.items.filter(o=>B[o.id].resident)
+     assert.ok(homes.every(o=>o.id===d.id||B[o.id].resident.tier<d.resident.tier))
      assert.ok(homes.some(o=>o.x>=18)&&homes.some(o=>o.x+3<=18))
     }
    }

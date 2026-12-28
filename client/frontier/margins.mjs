@@ -8,13 +8,14 @@ import {empty,add} from '../search/effects.mjs'
 // which no other copy reaches that home. Keep roads and home positions fixed
 // here. Every rebuilt proposal is subsequently rescored with its new geometry.
 export function margins(analysis,q){
- const baseline=residenceBase(q)
+ const bases=new Map()
  const byHome=new Map(),balances=empty(),losses=new Map()
  const bySite=new Map(analysis.sources.map(s=>[s.o,{people:0,income:0,unsafe:0,homes:0}]))
  const parts={goods:empty(),services:empty(),production:empty()}
  for(const home of analysis.houses){
-  const providers=new Map(),total=add(empty(),baseline)
-  add(parts.goods,profiles[q.home].goods)
+  if(!bases.has(home.id))bases.set(home.id,residenceBase({...q,home:home.id}))
+  const providers=new Map(),total=add(empty(),bases.get(home.id))
+  add(parts.goods,profiles[home.id].goods)
   for(const {s,applied} of analysis.incoming.get(home)){
    if(analysis.state.blocked.has(s.o))continue
    for(const f of applied){
@@ -62,7 +63,7 @@ export function insertionGain({layout,byHome},site,d,metric,net){
  const {objective:q,tech,coverage,roadCost,roads}=layout
  const effects=net?net.source(site):layers(d,tech,coverage).map(layer=>{
   const paths=layer.road?routes(site,roads,layer.r,roadCost):null
-  return {fx:layer.fx.filter(f=>f.targets.includes(q.home)),
+  return {fx:layer.fx,
    reaches:(h,edges)=>paths?edges.some(k=>paths.has(k)):distance(site,h)<=layer.r+1e-6}
  })
  let change=0
@@ -77,7 +78,7 @@ export function insertionGain({layout,byHome},site,d,metric,net){
   for(const {fx,reaches} of effects){
    if(!reaches(h,adj))continue
    for(const f of fx){
-    if(seen.has(f.id)||applied?.has(f.id))continue
+    if(!f.targets.includes(h.id)||seen.has(f.id)||applied?.has(f.id))continue
     ;(applied??=new Set()).add(f.id)
     add(delta??=empty(),f.attrs)
    }

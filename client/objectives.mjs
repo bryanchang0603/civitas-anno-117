@@ -1,3 +1,4 @@
+import {tiers} from './search/tiers.mjs'
 import {district} from './infrastructure.mjs'
 import {maxSide} from './search/objective.mjs'
 import {createCatalog} from './optimizer-catalog.mjs'
@@ -37,6 +38,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  const dialog=document.querySelector('#optimizer')
  const el=s=>dialog.querySelector(s)
  const saved=plan.objective
+ const count=new Intl.NumberFormat(document.documentElement.lang)
  const getHomes=region=>Object.values(B).filter(b=>b.resident&&b.regions.includes(region))
  const q=objective(saved??{excludeNegative:true,allowOptional:true,requireBoosts:false,region:plan.region,home:selectedHome||plan.items.find(o=>B[o.id].resident)?.id||getHomes(plan.region)[0].id},B)
  const order=[...q.priorities,...metrics.filter(k=>!q.priorities.includes(k))]
@@ -48,7 +50,8 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  try{const saved=localStorage.getItem(storageKey);if(saved!==null)budget=Number(saved)}catch{}
  dialog.innerHTML='<div class="mhead"><h2>'+tr('Optimize')+'</h2><button type="button" id="endGoals" aria-label="'+tr('Close')+'">×</button></div>'+
  '<form id="goals"><div class="goalBody"><div class="goalConfig">'+
- '<div class="goalPair">'+select('region','Province')+select('home','Residence')+'</div>'+
+ '<div class="goalPair">'+select('region','Province')+select('home','Highest residence class')+'</div>'+
+ '<label class="goalFirst"><input type="checkbox" name="lowerTiers" '+(!q.exactTier?'checked':'')+'>'+tr('Allow lower-tier homes')+'</label>'+
  '<div class="goalTriple">'+number('width','Width',q.width)+number('height','Height',q.height)+number('tolerance','Uncovered %',q.tolerance,0,100)+'</div>'+
  '<div class="goalPair">'+select('road','Road type')+select('coverage','Coverage model')+'</div>'+
  '<div class="methodLine">'+select('engine','Optimizer')+'<p id="methodHelp"></p></div>'+
@@ -72,7 +75,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  '<section id="proposal" hidden></section></div>'+
  '<div class="goalFooter"><span id="goalMessage" role="status"></span><button type="button" id="stopGoals" hidden>'+tr('Keep best so far')+'</button><button type="button" id="editGoals" hidden>'+tr('Settings')+'</button><button type="submit" class="active" id="runGoals">'+tr('Generate layout')+'</button><button type="button" class="active" id="useGoals" hidden>'+tr('Apply layout')+'</button></div></form>'
  const form=el('form'),fields=form.elements,msg=el('#goalMessage'),run=el('#runGoals')
- const region=fields.namedItem('region'),home=fields.namedItem('home')
+ const region=fields.namedItem('region'),home=fields.namedItem('home'),lower=fields.namedItem('lowerTiers')
  const stopButton=el('#stopGoals')
  const presets=[0,1,5,10,30,60,120,300]
  options(fields.namedItem('budget'),presets.map(n=>[n,n?seconds(n):tr('Quick baseline')]),presets.includes(budget)?budget:5)
@@ -119,8 +122,12 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  const catalog=createCatalog(el('.goalBuildings'),{plan,B,T,q,source,esc,label,wet,fields,changed:estimate})
  const {tech}=catalog
  function estimate(){
-  const profile=profiles[home.value]
-  el('#estimate').innerHTML='<p>'+assumptions()+'</p><p>'+tr('Population')+' +'+profile.goods.Population+' / '+tr('Residence')+' · '+tr('Workforce')+' × '+profile.labor+'<br>'+tr('Research')+' · '+(tech().map(tr).join(', ')||'0')+'<br>'+tr(plan.roadCost==='uniform'?'Uniform road costs':'Weighted road costs')+'</p>'
+  lower.closest('label').hidden=B[home.value].resident.tier===1
+  const rows=tiers({home:+home.value,exactTier:!lower.checked}).map(id=>{
+   const profile=profiles[id]
+   return '<b>'+esc(level(B[id]))+'</b> · '+tr('Population')+' +'+profile.goods.Population+' · '+tr('Workforce')+' × '+profile.labor
+  })
+  el('#estimate').innerHTML='<p>'+assumptions()+'</p><p>'+rows.join('<br>')+'<br>'+tr('Research')+' · '+(tech().map(tr).join(', ')||'0')+'<br>'+tr(plan.roadCost==='uniform'?'Uniform road costs':'Weighted road costs')+'</p>'
  }
  const city=fields.namedItem('cityLevel'),impact=fields.namedItem('cityImpact'),culture=fields.namedItem('romanisation')
  options(impact,impacts.map((v,i)=>[v,tr(['Easy','Normal','Advanced','Hard'][i])+' · '+v+'%']),q.cityImpact)
@@ -137,7 +144,6 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
   const r=region.value
   if(!initial)terrain.value='dry'
   updateLand()
-  const count=new Intl.NumberFormat(document.documentElement.lang)
   options(city,[[0,'0 · '+tr('None')],...levels[r].map(([n],i)=>[i+1,(i+1)+' · '+count.format(n)+'+'])],initial?q.cityLevel:0)
   options(culture,(r==='Roman'?['Roman']:cultures).map(c=>[c,tr(c)]),initial?q.romanisation:defaultCulture(r))
   updateCity()
@@ -147,7 +153,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
  }
  resetRegion(true);priorities()
  region.onchange=()=>resetRegion(false)
- home.onchange=fields.namedItem('coverage').onchange=catalog.refresh
+ lower.onchange=home.onchange=fields.namedItem('coverage').onchange=catalog.refresh
  fields.namedItem('assumeSites').onchange=catalog.refresh
  fields.namedItem('shrineLimit').onchange=catalog.refresh
  terrain.onchange=()=>{updateLand();catalog.refresh()}
@@ -194,7 +200,12 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
    const q=layout.objective
    const counts=new Map()
    for(const o of layout.items)if(!B[o.id].resident)counts.set(o.id,(counts.get(o.id)||0)+1)
-   el('#lotName').textContent=regions[layout.region]+' · '+q.width+' × '+q.height+' · '+level(B[q.home])+' × '+s.homes
+   const mix=tiers(q).filter(id=>s.classes[id])
+   el('#lotName').textContent=regions[layout.region]+' · '+q.width+' × '+q.height+' · '+tr('Residence')+' × '+s.homes
+   const byClass=mix.map(id=>{
+    const row=s.classes[id]
+    return '<div class="spread"><span>'+esc(level(B[id]))+' × '+row.homes+'</span><b>'+count.format(row.people)+'</b></div>'
+   }).join('')
    const space=point.space
    const roadReport=space?'<div class="roadReport"><div class="spread"><span>'+tr('Road tiles before / after')+'</span><b>'+(research?search.potentialRoads:space.before)+' / '+space.after+'</b></div><div class="spread"><span>'+tr('Residence')+'</span><b>'+(space.added>0?'+':'')+space.added+'</b></div></div>':''
    const checks=district(layout,B).state.rules
@@ -209,7 +220,7 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
     if(changes.length)removed='<h3>'+tr('Removed buildings')+'</h3>'+changes.map(([id,n])=>'<div class="spread"><span>'+esc(display(B[id]))+'</span><b>−'+(n-(counts.get(id)||0))+'</b></div>').join('')
    }
    el('.goalResults').innerHTML=roadReport+valid+removed+(point.parts?breakdown(point):'')+
-    '<h3>'+tr('Population')+'</h3>'+summary(s,q)+
+    '<h3>'+tr('Population')+'</h3>'+summary(s,q)+byClass+
     (point.parts?'':'<h3>'+tr('Priorities')+'</h3>'+q.priorities.map(k=>'<div class="spread"><span>'+label(k)+'</span><b>'+fmt(s.totals[k])+'</b></div>').join(''))+
     (s.city?'<h3>'+tr('City level')+' '+q.cityLevel+' · '+tr(q.romanisation)+' · '+q.cityImpact+'%</h3><p>'+tr('Effect per Residence')+' · '+effectsLine(s.city)+'</p>':'')+
     '<h3>'+tr('District totals')+'</h3>'+guards.map(k=>'<div class="spread"><span>'+label(k)+'</span><b class="'+(s.failedGuards.includes(k)?'goalWarn':'')+'">'+fmt(s.totals[k])+'</b></div>').join('')+
@@ -237,12 +248,13 @@ export function openObjectives({plan,B,T,regions,source,loadPlan,esc,selectedHom
   if(!current&&engine.value!=='frontier'&&!active.size){msg.textContent=tr('Choose a priority');return}
   if(!current&&!catalog.valid()){msg.textContent=tr('Required building unavailable');return}
   const data=new FormData(form)
-  const checks={buildRules:true,edgeWater:data.has('edgeWater'),assumeSites:data.has('assumeSites'),shrineLimit:data.get('shrineLimit')===''?null:Number(data.get('shrineLimit'))}
+  const checks={buildRules:true,exactTier:!lower.checked,edgeWater:data.has('edgeWater'),assumeSites:data.has('assumeSites'),shrineLimit:data.get('shrineLimit')===''?null:Number(data.get('shrineLimit'))}
   const settings={...checks,safetyScope:'district',cityLevel:+city.value,cityImpact:+impact.value,romanisation:culture.value,populationFirst:data.has("populationFirst"),region:region.value,home:+home.value,width:+data.get('width'),height:+data.get('height'),tolerance:+fields.namedItem('tolerance').value,
    ...catalog.settings(),allowNegative:data.getAll('guard'),priorities:order.filter(k=>active.has(k))}
   budget=Number(data.get('budget'))
   try{localStorage.setItem(storageKey,String(budget));localStorage.setItem('civitas.search.method',engine.value)}catch{}
-  const opts=current?{current:{...plan,objective:{...plan.objective,...checks}},strategy:current,budgetSeconds:budget,compactRoads:compact.checked}:{compactRoads:data.has('compactRoads'),budgetSeconds:budget,strategy:engine.value!=='original'?engine.value:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+level(B[home.value])}
+  const cap=current==='alns'&&region.value===plan.region?{home:+home.value}:{}
+  const opts=current?{current:{...plan,objective:{...plan.objective,...checks,...cap}},strategy:current,budgetSeconds:budget,compactRoads:compact.checked}:{compactRoads:data.has('compactRoads'),budgetSeconds:budget,strategy:engine.value!=='original'?engine.value:data.has('lockRoster')?'moveOnly':'refine',coverage:data.get('coverage'),roadCost:plan.roadCost||'weighted',tech:tech(),road:data.get('road'),name:regions[region.value]+' · '+(lower.checked?'≤ ':'')+level(B[home.value])}
   if(!current&&['frontier','alns'].includes(engine.value))opts.terrain=useLand()?terrain.value:'dry'
   const task=controller=new AbortController()
   const panel=el('.goalBody')
@@ -326,7 +338,10 @@ function drawLot(canvas,layout,B,covered,checks){
  for(const o of layout.items){
   ctx.fillStyle=B[o.id].resident?(covered.has(o.x+','+o.y)?'#388465':'#b45635'):'#c79238'
   ctx.fillRect(o.x+.1,o.y+.1,o.w-.2,o.h-.2)
-  if(!B[o.id].resident){
+  if(B[o.id].resident&&o.id!==layout.objective.home){
+   ctx.fillStyle='#fff';ctx.font='bold 1.65px Arial';ctx.textAlign='center'
+   ctx.fillText(String(B[o.id].resident.tier),o.x+1.5,o.y+2.05)
+  }else if(!B[o.id].resident){
    ctx.fillStyle='#3a311b';ctx.font='bold 1.3px Arial';ctx.textAlign='center'
    ctx.fillText(display(B[o.id]).slice(0,2),o.x+o.w/2,o.y+o.h/2+.45,o.w-.3)
   }

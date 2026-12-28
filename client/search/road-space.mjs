@@ -1,10 +1,12 @@
+import {mixed,isHome} from './tiers.mjs'
+import {choicesFor} from './assignment.mjs'
 // Reverse-delete redundant streets. A connection must stay in range, but its
 // exact shortest distance and the provider of a duplicated buff can change.
-import {speed,xy} from '../engine.mjs'
+import {speed,xy,edge,distance} from '../engine.mjs'
 import {district} from '../infrastructure.mjs'
-import {objective} from './objective.mjs'
-import {withinLimits,activeGuards,units} from './constraints.mjs'
-import {household,score} from './evaluation.mjs'
+import {objective,better} from './objective.mjs'
+import {withinLimits,activeGuards,units,withinTolerance} from './constraints.mjs'
+import {household,homeRows,score} from './evaluation.mjs'
 import {residenceBase} from './city.mjs'
 
 function prune(plan,q,before){
@@ -164,6 +166,10 @@ function infill(plan,B,q,a){
   const [x,y]=key.split(',').map(Number)
   occupied[y*w+x]=1
  }
+ for(const key of a.state.rules?.water.tiles??[]){
+  const [x,y]=key.split(',').map(Number)
+  occupied[y*w+x]=1
+ }
  const slots=[]
  for(let y=0;y<=h-3;y++)for(let x=0;x<=w-3;x++){
   const home={id:q.home,x,y,w:3,h:3}
@@ -174,23 +180,44 @@ function infill(plan,B,q,a){
   }
  }
  if(!slots.length)return plan
- const sources=plan.items.filter(o=>o.id!==q.home)
+ const sources=plan.items.filter(o=>!isHome(o))
  const probe={...plan,items:sources.concat(slots)}
  if(!withinLimits(probe,q))return plan
- const analysis=district(probe,B),base=residenceBase(q)
+ const assess=mixed(q)?choicesFor(q):null
+ // Price vacant plots against the actual network. Probing all overlapping
+ // slots as buildings would close every aqueduct corridor in the district.
  const candidates=[]
- for(const o of slots){
-  const r=household(o,analysis,q,base)
-  if(r.covered&&r.people>0&&r.attrs.Money>=0&&q.priorities.every(k=>k==='Labor'||r.attrs[k]>=0))candidates.push(r)
+ if(assess){
+  const ranges=a.sources.filter(s=>!s.blocked).flatMap(s=>s.ranges.map(layer=>({s,layer})))
+  for(const o of slots){
+   const adj=edge(o).filter(k=>a.state.roads[k])
+   if(!adj.length)continue
+   const reached=ranges.filter(({s,layer})=>layer.road?adj.some(k=>layer.streets.has(k)):
+    distance(s.o,o)<=layer.r+1e-6)
+   for(const r of assess(o,reached)){
+    // A small loss in a secondary attribute need not veto a population gain.
+    if(r.attrs.Money>=0&&r.vec.find(v=>v!==0)>0)candidates.push(r)
+   }
+  }
+  candidates.sort((a,b)=>Number(b.covered)-Number(a.covered)|| (better(b.vec,a.vec)?1:better(a.vec,b.vec)?-1:0))
+ }else{
+  const analysis=district(probe,B),base=residenceBase(q)
+  for(const o of slots){
+   const r=household(o,analysis,q,base)
+   if(r.covered&&r.people>0&&r.attrs.Money>=0&&q.priorities.every(k=>k==='Labor'||r.attrs[k]>=0))candidates.push(r)
+  }
+  const value=r=>q.populationFirst||q.priorities[0]==='Labor'?r.people:r.attrs[q.priorities[0]]
+  candidates.sort((a,b)=>value(b)-value(a)||b.people-a.people)
  }
- const value=r=>q.populationFirst||q.priorities[0]==='Labor'?r.people:r.attrs[q.priorities[0]]
- candidates.sort((a,b)=>value(b)-value(a)||b.people-a.people)
  const items=plan.items.slice()
  const keys=q.safetyScope==='home'?[]:activeGuards(q)
- const balance=score(plan,B,q,a).totals
- for(const {home,attrs} of candidates){
+ let {totals:balance,covered,people}=score(plan,B,q,a)
+ for(const {home,attrs,covered:matched,people:n} of candidates){
   if(items.length>=4000)break
   if(!free(home)||keys.some(k=>units(balance[k])+units(attrs[k])<=0))continue
+  if(!matched&&!withinTolerance(covered,people+n,q))continue
+  people+=n
+  if(matched)covered+=n
   for(const k of keys)balance[k]+=attrs[k]
   items.push(home);mark(home)
  }
@@ -221,8 +248,7 @@ export function reclaim(plan,B,{fill=true,passes=6}={}){
  }
  const stats=score(layout,B,q,analysis)
  if(!stats.passes||stats.people<prev.people||stats.covered<prev.covered||stats.totals.Money<prev.totals.Money)return null
- const base=residenceBase(q)
- const coveredKeys=analysis.houses.filter(o=>household(o,analysis,q,base).covered).map(o=>xy(o.x,o.y))
+ const coveredKeys=homeRows(analysis,q).filter(r=>r.covered).map(({home:o})=>xy(o.x,o.y))
  return {layout,stats,analysis,coveredKeys,space:{before:Object.keys(plan.roads).length,
   after:Object.keys(layout.roads).length,added:stats.homes-prev.homes}}
 }

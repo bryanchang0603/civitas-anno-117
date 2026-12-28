@@ -30,7 +30,9 @@ const ruleFields={
 }
 export const settings=z.strictObject({
   ...ruleFields,
-  region:province,home:z.int().positive(),width:z.int().min(8).max(maxSide),height:z.int().min(8).max(maxSide),
+  region:province,home:z.int().positive().describe('Highest allowed residence class. Lower tiers in this province can fill eligible plots.'),
+  exactTier:z.boolean().default(false).describe('Require only the selected class for single-class comparisons.'),
+  width:z.int().min(8).max(maxSide),height:z.int().min(8).max(maxSide),
   cityLevel:z.int().min(0).max(40).default(0).describe('Island city status, fixed for this lot. 0 disables, Roman 1–40, Celtic 1–25, Egyptian 1–35.'),
   romanisation:z.enum(['Roman','Mixed','Regional']).optional().describe('Defaults to Roman in Latium, Mixed elsewhere.'),
   cityImpact:z.union([z.literal(70),z.literal(100),z.literal(125),z.literal(150)]).default(100).describe('City penalties as a percentage. Easy 70, Normal 100, Advanced 125, Hard 150.'),

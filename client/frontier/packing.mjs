@@ -1,3 +1,5 @@
+import {choicesFor} from '../search/assignment.mjs'
+import {isHome,mixed} from '../search/tiers.mjs'
 // Optimize 3x3 residences on an incumbent road network. All sites are fixed.
 // Within each row choose non-overlapping 3-wide intervals, then combine rows
 // at least 3 apart. Repeat transposed. Each strip problem is exact. The full
@@ -39,7 +41,7 @@ export function makePacking(q,screen){
   tried.set(parent,(tried.get(parent)||0)|bit)
   const net=screen.network(layout)
   if(!net)return
-  const sites=layout.items.filter(o=>o.id!==q.home)
+  const sites=layout.items.filter(o=>!isHome(o))
   const occupied=new Uint8Array(w*h)
   const mark=(grid,o)=>{
    for(let y=o.y;y<o.y+o.h;y++)grid.fill(1,y*w+o.x,y*w+o.x+o.w)
@@ -66,9 +68,10 @@ export function makePacking(q,screen){
   const analysis=screen.analyze(probe)
   if(!analysis)return
   const rows=[]
+  const assess=mixed(q)?choicesFor({...q,populationFirst:metric==='Population'}):null
   for(const home of slots){
-   const row=household(home,analysis,q,base)
-   if(row.safe&&row.people>0)rows.push({home,covered:row.covered,value:row.attrs[metric]})
+   const row=assess?assess(home,analysis.reached.get(home))[0]:household(home,analysis,q,base)
+   if(row?.safe&&row.people>0)rows.push({home:row.home,covered:row.covered,value:row.attrs[metric]})
   }
   const covered=rows.filter(r=>r.covered).sort((a,b)=>b.value-a.value)
   const extra=rows.filter(r=>!r.covered).sort((a,b)=>b.value-a.value)

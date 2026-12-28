@@ -40,14 +40,14 @@ export function requirement(home,products){
 export function stageChecks(id,products){
  return steps(id).map(home=>requirement(home,products))
 }
-export function supports(q,selected,pool){
+export function supports(q,selected,pool,requireTop=true){
  if(!q.buildRules)return selected
  const result=selected.slice(),defs=pool.map(b=>b.d)
  const products=new Set()
  const record=d=>{for(const f of d.effects)if(f.product&&f.targets.includes(q.home))products.add(f.product)}
  for(const d of result)record(d)
  // Add only as many distinct types as the preceding tiers actually need.
- for(const home of steps(q.home)){
+ for(const home of requireTop?steps(q.home):[]){
   let stage=requirement(home,products)
   while(!stage.met){
    let best,high=0

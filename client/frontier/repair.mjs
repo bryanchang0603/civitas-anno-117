@@ -1,3 +1,4 @@
+import {isHome} from '../search/tiers.mjs'
 import {insertionGain} from './margins.mjs'
 import {openNetwork} from '../research/network.mjs'
 import {edge,xy} from '../engine.mjs'
@@ -68,8 +69,8 @@ export function makeRepairs(q,pool,rng,road,useMargins=true,screen){
 
  return function repair(parent,kind,metric){
   const {layout}=parent
-  let sites=layout.items.filter(o=>o.id!==q.home)
-  let homes=layout.items.filter(o=>o.id===q.home)
+  let sites=layout.items.filter(o=>!isHome(o))
+  let homes=layout.items.filter(o=>isHome(o))
   // Sample feasible insertions near existing streets and rank them by the net
   // change at existing homes. New or repacked homes still need full scoring.
   if(kind==='insert'&&useMargins){

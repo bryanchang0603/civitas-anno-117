@@ -2,9 +2,19 @@
 
 ## Using the planner
 
-Choose **ALNS · Rebuild neighborhoods** for a new lot or **Improve current layout · ALNS** for a saved optimizer plan. A saved plan keeps its lot, residence class, priority order, coverage model, research, city status and drainage. Reconstruction uses the selected budget and the settings in **Building requirements**. Review the proposed buildings, removals and totals before pressing Apply. A saved plan with mixed housing, isolated roads or irreparable infrastructure can fail the starting check.
+Choose **ALNS · Rebuild neighborhoods** for a new lot or **Improve current layout · ALNS** for a saved optimizer plan. A saved plan keeps its lot, priority order, coverage model, research, city status and drainage. Reconstruction uses the selected budget and the settings in **Building requirements**. Review the proposed buildings, removals and totals before pressing Apply. A saved plan with mixed housing, isolated roads or irreparable infrastructure can fail the starting check.
 
 Expand **Building requirements** in the map inspector. Select an issue to center the affected building. A red outline indicates a failed check and a blue line shows an automatically routed water connection. Select a home to see the points it needed to reach its present class. The current standard provides information about the next upgrade. A home can already be valid when it has yet to qualify for the next level.
+
+## Residence ceilings
+
+The selected class caps the district. The solver also considers every strictly lower class in that province, including lower tiers on other branches. When rebuilding a saved district you can change the ceiling within its province. Clear **Allow lower-tier homes** to require the selected class on every residential plot.
+
+The [assignment step](../client/search/assignment.mjs) computes reach once per proposed road network and reuses it for homes with the same incoming effect layers. It checks each class against its own upgrade chain, effects and workforce rate, then ranks eligible choices using the requested objectives. If a district balance is too low, it tries a different class before dropping a plot. Road cleanup prices vacant plots against the actual street and aqueduct network. Each accepted result is checked again using the placed homes.
+
+The class assignment and the neighborhood search are heuristics. A more flexible search can follow a different sequence of moves and finish below an exact-class run. To keep a strong single-class result, apply it, enable lower tiers and use **Improve current layout**. With unchanged goals, a feasible incumbent remains available while the solver explores alternatives.
+
+Run `node benchmarks/residence-ceilings.mjs` for paired 64-attempt ALNS searches or add `both --hearth` for the required Bardic Hearth cases. The benchmark checks JSON replay, residence eligibility, district totals, infrastructure and road connectivity. The lots are synthetic and city level is zero. Timing depends on hardware.
 
 ## How reconstruction works
 
@@ -30,7 +40,7 @@ The [controller](../client/alns/solver.mjs) tries each operator once when the bu
 
 ## 规划与重建
 
-新建地块可选择“ALNS · 街区重建”，已有优化目标的布局可点击“优化当前布局 · ALNS”。系统保留原来的地块、阶层、优先级、科技与地形，并按本次预算检查仓库、供水和升级条件。算法会尝试拆掉一座住所打开封闭空间，用动态规划重新布置长条地带，或一起调整道路和周围建筑。每个候选方案都要重新计算整块地的覆盖和安全总值。预览会列出移除的设施，点击“应用布局”后才会替换原图。
+新建地块可选择“ALNS · 街区重建”，已有优化目标的布局可点击“优化当前布局 · ALNS”。系统保留原来的地块、优先级、科技与地形，允许在同一行省调整最高住宅阶层，并按本次预算检查仓库、供水和升级条件。算法会尝试拆掉一座住所打开封闭空间，用动态规划重新布置长条地带，或一起调整道路和周围建筑。每个候选方案都要重新计算整块地的覆盖和安全总值。预览会列出移除的设施，点击“应用布局”后才会替换原图。
 
 展开地图中的“建筑条件”可查看未满足的项目。蓝线表示规划的供水路线，默认可从地块边缘向蓄水池供水，公共集会广场和浴场还须在有效蓄水池的道路范围内。埃及集水坑需要独立的引水渠和水池。普通商品按供应充足计算，住所按实际晋升路线逐级检查公共服务与奇观分数，同一需求只算一次。未覆盖比例不能豁免升级要求。神龛许可留空表示数量未知，水源高差、农田、特殊地形、岛屿供给与实际解锁条件仍需在游戏内核实。
 

@@ -9,7 +9,7 @@ test('all 14 classes produce legal, connected lots and portable scores',()=>{
  const homes=Object.values(B).filter(d=>d.resident)
  assert.equal(homes.length,14)
  for(const d of homes){
-  const region=d.regions[0],q={...standard,home:d.id,region}
+  const region=d.regions[0],q={...standard,home:d.id,region,exactTier:true}
   const r=generate({objective:q})
   assert.ok(r.stats?.passes,d.name)
   assert.equal(r.stats.unsafe,0)

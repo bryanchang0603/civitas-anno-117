@@ -6,13 +6,13 @@ export const maxSide=138
 export const guards=['Health','FireSafety','Happiness']
 export const metrics=['Belief','Knowledge','Money','Labor',...guards]
 export function objective(raw,B){
- const q={safetyScope:'district',cityLevel:0,romanisation:defaultCulture(raw?.region),cityImpact:100,width:36,height:28,populationFirst:true,tolerance:10,required:[],excluded:[],
+ const q={exactTier:false,safetyScope:'district',cityLevel:0,romanisation:defaultCulture(raw?.region),cityImpact:100,width:36,height:28,populationFirst:true,tolerance:10,required:[],excluded:[],
   excludeNegative:false,allowOptional:false,requireBoosts:true,allowNegative:[],priorities:metrics.slice(0,4),...raw}
  if(typeof q.populationFirst!=='boolean'||!Number.isInteger(q.home)||!B[q.home]?.resident||!B[q.home].regions.includes(q.region)||!profiles[q.home])throw Error('Residence')
  for(const key of ['width','height'])if(!Number.isInteger(q[key])||q[key]<8||q[key]>maxSide)throw Error('Lot size')
  cityStatus(q)
  if(!['district','home'].includes(q.safetyScope))throw Error('Safety scope')
- for(const key of ['allowOptional','excludeNegative','requireBoosts'])if(typeof q[key]!=='boolean')throw Error(key)
+ for(const key of ['exactTier','allowOptional','excludeNegative','requireBoosts'])if(typeof q[key]!=='boolean')throw Error(key)
  if(!Number.isFinite(q.tolerance)||q.tolerance<0||q.tolerance>100)throw Error('Tolerance')
  for(const [key,list] of [['priorities',metrics],['allowNegative',guards],['required',null],['excluded',null]]){
   const values=q[key]

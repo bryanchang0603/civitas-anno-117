@@ -1,3 +1,4 @@
+import {isHome,tiers,mixed} from '../search/tiers.mjs'
 import {location} from '../rules/catalog.mjs'
 import {equip} from '../rules/construction.mjs'
 // Adaptive large neighbourhood search. Only complete, feasible plans enter
@@ -9,8 +10,7 @@ import {fits,withinLimits} from '../search/constraints.mjs'
 import {eligible} from '../search/effects.mjs'
 import {optionalBonuses} from '../search/selection.mjs'
 import {guardBound} from '../search/guard-bound.mjs'
-import {residenceBase} from '../search/city.mjs'
-import {evaluateTrial,household,score} from '../search/evaluation.mjs'
+import {evaluateTrial,homeRows,score} from '../search/evaluation.mjs'
 import {generateTrial} from '../search/candidates.mjs'
 import {reclaim} from '../search/road-space.mjs'
 import {proposals} from '../research/proposals.mjs'
@@ -58,7 +58,7 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
  const areas=Object.fromEntries(Object.keys(methods).map(k=>[k,0]))
  const objectiveKey=(stats,layout)=>[...rank(stats,q,layout.items.length-stats.homes),-streetCount(layout)]
  const border=current&&q.region==='Celtic'&&Object.keys(current.marsh||{}).length&&
-  current.items.some(o=>o.id===q.home&&cellsWet(o,true))&&current.items.some(o=>o.id===q.home&&cellsWet(o,false))
+  current.items.some(o=>isHome(o)&&cellsWet(o,true))&&current.items.some(o=>isHome(o)&&cellsWet(o,false))
  function cellsWet(o,isMarsh){
   for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)
    if(!!current.marsh[x+','+y]!==isMarsh)return false
@@ -66,29 +66,30 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
  }
  function meets(layout){
   return (!land||land.meets(layout))&&(!border||[true,false].every(wet=>
-   layout.items.some(o=>o.id===q.home&&cellsWet(o,wet))))
+   layout.items.some(o=>isHome(o)&&cellsWet(o,wet))))
  }
- function prepare(plan,fromSeed=false,strict=false){
+ function prepare(plan,{seed=false,strict=false,block=false}={}){
   if(!plan||plan.items.length>4000||!withinLimits(plan,q)||plan.operational===false||plan.region!==q.region)return
-  if(fromSeed&&q.buildRules){
-   plan=equip(plan,B,q,pool)
+  if(seed&&q.buildRules){
+   plan=equip(plan,B,q,pool,block)
    if(!plan||!withinLimits(plan,q))return
   }
-  let layout=plan,a=district(layout,B)
+  const assign=mixed(q)&&!strict
+  let layout=plan,a=district(layout,B,undefined,assign)
   if(a.net.count!==1||!a.state.checks.passed&&!a.state.rules?.failedUpgrades)return
   trials++
-  let stats=score(layout,B,q,a)
+  let stats=assign?null:score(layout,B,q,a)
   // Recover a feasible subset if a reconstruction filled too many uncovered
   // homes or exhausted a safety margin. Never silently edit the input seed.
-  if(!stats.passes&&!strict){
-   const feasible=evaluateTrial(layout,B,q,a)
+  if(!strict&&!stats?.passes){
+   const feasible=evaluateTrial(layout,B,q,a,true)
    if(!feasible?.stats?.passes)return
    layout=feasible.layout
-   a=district(layout,B)
-   stats=score(layout,B,q,a)
+   a=feasible.analysis??district(layout,B)
+   stats=feasible.stats
   }
   if(!stats.passes||!meets(layout))return
-  if(fromSeed){
+  if(seed){
    if(best&&!better(objectiveKey(stats,layout).slice(0,-1),best.vec.slice(0,-1)))return
    layout=trimRoads(layout,B)
    a=district(layout,B)
@@ -103,25 +104,35 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
   const start={...current,objective:q}
   const keep=o=>!q.buildRules||q.assumeSites||!location(o.id)||q.required.includes(o.id)
   const retained=start.items.filter(keep)
-  best=walk=retained.length===start.items.length?prepare(start,false,true):null
-  if(!best&&q.buildRules&&current.operational!==false&&current.items.every(o=>!B[o.id].resident||o.id===q.home)){
+  best=walk=retained.length===start.items.length?prepare(start,{strict:true}):null
+  if(!best&&q.buildRules&&current.operational!==false&&current.region===q.region){
    const raw=district(start,B)
    const {totals}=districtTotals(start,B,raw)
    original={homes:raw.houses.length,people:totals.Population,income:totals.Money,covered:score(start,B,q,raw).covered,roads:streetCount(start)}
-   const candidate=equip({...start,items:retained},B,q,pool)
+   // The user can change the ceiling when rebuilding a saved district.
+   // Preserve its geometry and evaluate legal replacements on the same plots.
+   const allowed=tiers(q)
+   const items=retained.map(o=>isHome(o)&&!allowed.includes(o.id)?{...o,id:q.home}:o)
+   const candidate=equip({...start,items},B,q,pool)
    if(candidate)best=walk=prepare(candidate)
   }
-  if(best)initial=best
-  else failure='Check layout'
+  if(best){
+   initial=best
+   if(mixed(q)){
+    const reassigned=prepare(best.layout)
+    if(reassigned&&better(reassigned.vec,best.vec))walk=best=reassigned
+   }
+  }else failure='Check layout'
  }
  function seedStep(){
   const n=starts++
   let layout
-  if(blocks&&n%6===2)layout=blocks(Math.floor(n/6))
+  const block=!!blocks&&n%6===2
+  if(block)layout=blocks(Math.floor(n/6))
   else if(n%2===0)layout=flex.fresh()
   else layout=generateTrial(q,pool,n>>1,settings,n<16?null:rng)
   if(land&&layout)layout=land.project(layout)
-  const candidate=prepare(layout,true)
+  const candidate=prepare(layout,{seed:true,block})
   if(candidate&&better(candidate.vec,best?.vec))walk=best=candidate
   if(best&&(budgetSeconds?elapsed()>=budgetSeconds*350:starts>=24)){
    seeding=false
@@ -179,8 +190,8 @@ export function createAlns(B,raw,options={},clock=()=>performance.now()){
     best={...cleaned,vec:objectiveKey(cleaned.stats,cleaned.layout)}
    }
   }
-  const {layout,stats,analysis}=best,base=residenceBase(q)
-  const coveredKeys=analysis.houses.filter(o=>household(o,analysis,q,base).covered).map(o=>o.x+','+o.y)
+  const {layout,stats,analysis}=best
+  const coveredKeys=homeRows(analysis,q).filter(r=>r.covered).map(({home:o})=>o.x+','+o.y)
   return {layout,stats,coveredKeys,trials,eligible:pool.length,
    space:{before:before.roads,after:streetCount(layout),added:stats.homes-before.homes},
    search:{...status(),stopped,before,after:measures(best)}}

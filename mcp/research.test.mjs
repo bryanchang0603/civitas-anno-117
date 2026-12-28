@@ -18,6 +18,9 @@ test('original search stays at 7c3b28a except for shared city and building selec
   // Reverse only the shared city/selection inputs and empty-roster guard.
   // The reference digests still protect all independent search mechanics.
   const baseline=text
+   .replace("import {isHome,seedClass} from './tiers.mjs'\n","")
+   .replace('choose(seedClass(q,t,pool),pool,t,random)','choose(q,pool,t,random)')
+   .replace('!isHome(o)','o.id!==q.home').replace('isHome(o)','o.id===q.home')
    .replace("import {supports} from '../rules/catalog.mjs'\n","")
    .replace('return supports(q,chosen.map(b=>b.d),pool)','return chosen.map(b=>b.d)')
    .replace("import {equip} from './rules/construction.mjs'\n","")

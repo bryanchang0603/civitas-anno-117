@@ -34,7 +34,7 @@ test('one negative home is valid at +1 district fire safety, zero fails, excepti
  assert.equal(score(disconnected,B,q).passes,false)
 })
 test('each attribute has a separate balance across covered and uncovered homes',()=>{
- const q=objective({...base,required:[3174],tolerance:67},B)
+ const q=objective({...base,exactTier:true,required:[3174],tolerance:67},B)
  const s=score(layout,B,q)
  assert.equal(s.coveredHomes,1)
  assert.equal(s.passes,true)

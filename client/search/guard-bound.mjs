@@ -1,3 +1,4 @@
+import {mixed} from './tiers.mjs'
 import {layers} from '../engine.mjs'
 import {guards} from './objective.mjs'
 import {residenceBase} from './city.mjs'
@@ -8,6 +9,9 @@ import {residenceBase} from './city.mjs'
 // Repeated IDs are treated more generously: grant their best contribution
 // once and discard any associated penalty before considering the other layers.
 export function guardBound(q,pool,tech=[],coverage='radius'){
+ // A mixed lot can offset deficits between classes. A bound computed
+ // for one class alone cannot reject the whole lot.
+ if(mixed(q))return null
  const base=residenceBase(q)
  const keys=guards.filter(k=>!q.allowNegative?.includes(k))
  if(!keys.length)return null

@@ -1,3 +1,4 @@
+import {mixed} from '../search/tiers.mjs'
 import {equip} from '../rules/construction.mjs'
 // Opt-in multi-objective search. Each run has one proposal budget, one archive,
 // and private randomness. Neither standalone optimizer is invoked or modified.
@@ -128,13 +129,13 @@ export function createFrontier(B,raw,options={},clock=()=>performance.now()){
   }
   let outcome=false
   if(land&&plan){plan=land.project(plan);prune=true}
-  plan=equip(plan,B,q,pool)
+  plan=equip(plan,B,q,pool,kind==='blockStart')
   if(plan&&withinLimits(plan,q)){
    // Use one eligibility and scoring contract even when constructing in a
    // different order. Required facilities may move but must remain present.
    plan.objective=q
    if(q.required.every(id=>plan.items.some(o=>o.id===id))){
-    const trial=evaluateTrial(plan,B,q,q.buildRules?district(plan,B):screen.analyze(plan))
+    const trial=evaluateTrial(plan,B,q,mixed(q)?undefined:q.buildRules?district(plan,B):screen.analyze(plan))
     if(trial)trials++
     if(trial?.stats?.passes&&(!land||land.meets(trial.layout))){
      outcome=front.consider({...trial,origin:kind,attempt:attempts},t=>prepare(t,prune))

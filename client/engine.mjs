@@ -81,11 +81,14 @@ export function traceRoute(layer,tiles,roads,roadCost){
  return {path:path.reverse(),materials,distance}
 }
 
-export function analyze(plan,B,network,blocked=new Set()){
+export function analyze(plan,B,network,blocked=new Set(),collect=false){
  const mode=plan.coverage||'radius',net=network?.net??components(plan.roads)
  const adjacent=network?.adjacent??new Map(plan.items.map(o=>[o,edge(o).filter(k=>net.ids.has(k))]))
  const links=network?.links??new Map(plan.items.map(o=>[o,new Set(adjacent.get(o).map(k=>net.ids.get(k)))]))
 
+ // During tier assignment retain the geometric reach before target filtering.
+ // A service can supply a different effect (or none) to a lower class.
+ const reached=collect?new Map():null
  const houses=plan.items.filter(o=>B[o.id].group==='Homes'),sources=[],types=new Map(),incoming=new Map(houses.map(o=>[o,[]]))
  for(const o of plan.items){
   const d=B[o.id]
@@ -103,12 +106,16 @@ export function analyze(plan,B,network,blocked=new Set()){
    if(!layer.road&&d.group==='Production'&&mode==='connected'&&![...links.get(h)].some(i=>links.get(o).has(i)))continue
    const dist=streets?Math.min(...adjacent.get(h).map(k=>(streets.get(k)??Infinity)/3)):distance(o,h)
    if(dist>r+1e-6)continue
+   if(reached){
+    if(!reached.has(h))reached.set(h,[])
+    reached.get(h).push({s,layer})
+   }
    let applied=fx.filter(f=>f.targets.includes(h.id))
    if(!applied.length)continue
    hits.set(h,[...(hits.get(h)||[]),...applied]);group.hits.add(h);incoming.get(h).push({s,applied,dist,layer})
   }
  }
- return {houses,sources,types,incoming,links,net,adjacent}
+ return {houses,sources,types,incoming,links,net,adjacent,reached}
 }
 export function sample(B){
  let p={name:'Aventine District',region:'Roman',tech:[],roads:{},items:[]}

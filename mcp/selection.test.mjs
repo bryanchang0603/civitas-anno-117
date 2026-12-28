@@ -66,7 +66,7 @@ for(const strategy of strategies){
   assert.equal(run(unsafe).layout,null)
  })
  test(strategy+' combines mandatory types, optional boosts and research without bypassing exclusions',()=>{
-  const q={...base,required:[3527],excluded:[3174],excludeNegative:true,tolerance:0}
+  const q={...base,exactTier:true,required:[3527],excluded:[3174],excludeNegative:true,tolerance:0}
   const tech=['Nomadic Traders','Market Forces']
   const run=(objective,tech=[])=>generate({strategy,objective,tech})
   const plain=run(q),active=run(q,tech)

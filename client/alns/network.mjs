@@ -1,3 +1,4 @@
+import {isHome} from '../search/tiers.mjs'
 import {location,intakes} from '../rules/catalog.mjs'
 // Rebuild the local road network and relocate a facility without changing
 // the roster. Each proposal is atomic, including all temporarily lost homes.
@@ -115,7 +116,7 @@ function rebuild(ctx,visit,expired,rng){
    if(v===RESERVED||!clear(k))continue
    if(v>0){
     const o=plan.items[v-1]
-    if(o.id===q.home)remove.add(o)
+    if(isHome(o))remove.add(o)
    }else{
     if(v===STREET)cut.push(k)
     land.add(k)

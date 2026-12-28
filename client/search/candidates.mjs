@@ -1,3 +1,4 @@
+import {isHome,seedClass} from './tiers.mjs'
 import {supports} from '../rules/catalog.mjs'
 // Construction only. Each trial creates fresh items and roads.
 import {xy} from '../engine.mjs'
@@ -137,7 +138,7 @@ function buildTrial(q,buildings,t,base,random){
 
 
 export function generateTrial(q,pool,t,base,random){
- const plan=buildTrial(q,choose(q,pool,t,random),t,base,random)
+ const plan=buildTrial(q,choose(seedClass(q,t,pool),pool,t,random),t,base,random)
  if(plan)initMarsh(plan)
  return plan
 }
@@ -148,8 +149,8 @@ export function generateTrial(q,pool,t,base,random){
 export function neighbor(plan,q,pool,random,lockRoster=false){
  const {width:w,height:h}=q
  const pick=a=>a[Math.floor(random()*a.length)]
- const sources=plan.items.filter(o=>o.id!==q.home)
- const homes=plan.items.filter(o=>o.id===q.home)
+ const sources=plan.items.filter(o=>!isHome(o))
+ const homes=plan.items.filter(o=>isHome(o))
  if(!sources.length)return
  const original=pick(sources)
  const ops=random()

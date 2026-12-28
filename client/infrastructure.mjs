@@ -20,11 +20,11 @@ export function inspectInfrastructure(plan,water=drainage(plan)){
  return {water,roads,net,adjacent,links,blocked,isolated,flooded,locked,checks}
 }
 
-export function district(plan,buildings,state=inspectInfrastructure(plan)){
+export function district(plan,buildings,state=inspectInfrastructure(plan),collect=false){
  const operational=plan.operational!==false
  const enforce=plan.objective?.buildRules??plan.buildRules
  if(enforce)checkServices(plan,buildings,state)
- const result=analyze({...plan,roads:state.roads},buildings,state,operational?state.blocked:undefined)
+ const result=analyze({...plan,roads:state.roads},buildings,state,operational?state.blocked:undefined,collect)
  if(enforce)checkPromotions(result,state,operational)
  return {...result,state,operational}
 }

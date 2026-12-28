@@ -1,9 +1,11 @@
+import {tiers,isHome} from '../search/tiers.mjs'
 // Cheap proposal scoring on a single connected, single-cost street network.
 // The archive separately checks each admission with the full district engine.
 import {layers,speed,xy} from '../engine.mjs'
 import {drainage} from '../drainage.mjs'
 
 export function makeScreen(B,q,base,land){
+ const allowed=tiers(q)
  const w=q.width,h=q.height,stride=w+2,size=(h+2)*stride
  const cell=(x,y)=>(y+1)*stride+x+1
  const queue=new Int32Array(size)
@@ -58,7 +60,7 @@ export function makeScreen(B,q,base,land){
   function source(o,adj=entrances(o)){
    if(!catalog.has(o.id)){
     const scopes=layers(B[o.id],base.tech,base.coverage)
-    catalog.set(o.id,scopes.map(l=>({...l,fx:l.fx.filter(f=>f.targets.includes(q.home))})).filter(l=>l.fx.length))
+    catalog.set(o.id,scopes.map(l=>({...l,fx:l.fx.filter(f=>allowed.some(id=>f.targets.includes(id)))})).filter(l=>l.fx.length))
    }
    const scopes=catalog.get(o.id)
    return scopes.map(({r,road,fx})=>{
@@ -91,21 +93,27 @@ export function makeScreen(B,q,base,land){
  function analyze(plan){
   const net=network(plan)
   if(!net)return
-  const houses=[],sources=[],incoming=new Map(),edges=[]
+  const houses=[],sources=[],incoming=new Map(),edges=[],reached=new Map()
   for(const o of plan.items){
    const adj=net.entrances(o)
    if(!adj.length)return
-   if(o.id===q.home){
+   if(isHome(o)){
     houses.push(o);edges.push(adj);incoming.set(o,[])
    }else sources.push({d:B[o.id],o,scopes:net.source(o,adj)})
   }
-  for(const s of sources)for(const {fx,reaches} of s.scopes){
+  for(const s of sources)for(const layer of s.scopes){
    for(let i=0;i<houses.length;i++){
     const home=houses[i]
-    if(reaches(home,edges[i]))incoming.get(home).push({s,applied:fx})
+    if(!layer.reaches(home,edges[i]))continue
+    if(allowed.length>1){
+     if(!reached.has(home))reached.set(home,[])
+     reached.get(home).push({s,layer})
+    }
+    const applied=allowed.length>1?layer.fx.filter(f=>f.targets.includes(home.id)):layer.fx
+    if(applied.length)incoming.get(home).push({s,applied})
    }
   }
-  return {houses,sources,incoming,state:{blocked:new Set(),checks:{passed:true}}}
+  return {houses,sources,incoming,reached,state:{blocked:new Set(),checks:{passed:true}}}
  }
  return {analyze,network,water}
 }

@@ -1,3 +1,4 @@
+import {isHome,seedClass} from '../search/tiers.mjs'
 import {supports} from '../rules/catalog.mjs'
 // Proposal operators for annealing. No templates or incumbent from the original optimizer.
 import {mayAdd,optionalBonuses,tryBonuses,partialStart} from '../search/selection.mjs'
@@ -55,7 +56,7 @@ function extras(q,pool,sites){
 
 function start(q,pool,rng,index){
  const bonuses=tryBonuses(q,index)
- const sources=roster(q,pool,rng,index,bonuses)
+ const sources=roster(seedClass(q,index,pool),pool,rng,index,bonuses)
  const area=sources.reduce((s,d)=>s+d.w*d.h,0)
  if((!sources.length&&!optionalBonuses(q))||area+10>q.width*q.height)return
  // Repeat the service cluster on broad lots to allow finite ranges to cover distant homes.
@@ -140,7 +141,7 @@ export function proposals(q,pool,rng,options){
  }
  function change(layout){
   const sites=[],homes=[]
-  for(const o of layout.items)(o.id===q.home?homes:sites).push(o)
+  for(const o of layout.items)(isHome(o)?homes:sites).push(o)
   if(!sites.length)return fresh()
   const op=rng()
   if(op<.52){

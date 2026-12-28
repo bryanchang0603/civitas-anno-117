@@ -21,7 +21,9 @@ npm start
 
 **Understand the numbers.** Default coverage respects configured effect scopes. Markets use roads, while many production effects use a radius. Road distance and Connected radius are optional planning estimates. Both positive and negative effects count toward reach. Operational coverage excludes flooded or roadless buildings by default. Open Coverage model to preview potential reach or switch between weighted and uniform road cost estimates. Select a residence to trace street effects. The coverage inspector lists individual effects. The optimizer also estimates totals under the assumptions below. Verify patch-specific behavior in game.
 
-**Optimize a lot.** Open **Optimize**, choose a province, a residence class and a rectangular lot of 8–138 tiles per side. Each building can be **Auto**, **Required** or **Excluded**. The default allows 10% of residents to miss one or more required types. Health, fire safety and happiness must each have a positive district total unless you allow a specific exception. A negative home can be offset by other homes. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+**Optimize a lot.** Open **Optimize**, choose a province, the highest allowed residence class and a rectangular lot of 8–138 tiles per side. Each building can be **Auto**, **Required** or **Excluded**. The default allows 10% of residents to miss one or more required types. Health, fire safety and happiness must each have a positive district total unless you allow a specific exception. A negative home can be offset by other homes. Reorder any of the seven priorities and use **Population first** to control which objective wins. Generate a preview before applying it. Undo restores the previous layout.
+
+**Mix residence classes.** With **Allow lower-tier homes** checked, a Noble ceiling permits Nobles, Mercators, Smiths and Waders. A plot can stay at an earlier tier if it lacks the services for an upgrade. The preview lists the number of homes and residents by class. Clear the checkbox to compare a single class.
 
 **Choose what to build.** The list groups buildings by need and separates raw materials, final products and services. On a fresh plan the solver may skip bonuses when space is better used for housing. Check **Require a boost to every priority** to enforce coverage with no required buildings. With a required list, **Allow other beneficial buildings** lets the solver add optional facilities. Exclusions apply even to safety support.
 
@@ -68,7 +70,9 @@ npm start
 
 **理解覆盖结果。** 默认模式遵循各项效果的配置范围。市场沿道路计算，多数生产效果按半径计算。道路距离和半径内道路连通是可选的规划估算模型。正面和负面效果都会计入覆盖。可用覆盖默认排除被淹或未通路的建筑。打开覆盖计算方式，可预览潜在覆盖，或切换道路加权与等权估算。选中住所可查看沿路传播的路径。覆盖检查器列出各项效果，优化器则按下述假设估算总值。涉及特定游戏版本的行为，请在游戏内核实。
 
-**优化地块。** 打开“优化”，选择行省、住所阶层和长宽各为 8 至 138 格的矩形地块。每种建筑可选“自动”“必建”或“排除”。有必建类型时，默认允许最多 10% 的人口缺少一项或多项覆盖。健康度、消防安全和幸福度分别按整个地块求和，每项合计须大于零。单座住所的负值可由其他住所抵消，也可单独允许某项合计为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+**优化地块。** 打开“优化”，选择行省、最高住宅阶层和长宽各为 8 至 138 格的矩形地块。每种建筑可选“自动”“必建”或“排除”。有必建类型时，默认允许最多 10% 的人口缺少一项或多项覆盖。健康度、消防安全和幸福度分别按整个地块求和，每项合计须大于零。单座住所的负值可由其他住所抵消，也可单独允许某项合计为零或负数。七项属性均可加入优化目标并排序，也可以关闭“覆盖人口优先”。生成后先预览，再决定是否应用。撤销可恢复原布局。
+
+**混合住宅阶层。** 默认勾选“允许建造较低阶层的住宅”。以阿尔比恩的领主为上限时，商人、铁匠和沼人也可入住。达不到升级条件的地块可以保留较低阶层的住所，预览会分别列出各阶层的住所数量和人口。取消勾选即可对比单一阶层的方案。
 
 **选择建筑。** 建筑按需求分类，区分原材料、最终产品与公共服务。新布局默认允许优化器放弃部分加成，为住宅腾出空间。没有必建建筑时，可勾选“要求每个优先属性都获得加成”。指定必建建筑后，可勾选“允许增建其他有益建筑”。手动排除的建筑也不能用于满足安全条件。
 
